@@ -2,6 +2,7 @@ import { pino, stdSerializers } from 'pino';
 
 import { LoggerService } from './loggerService.ts';
 import { type LogLevel } from './logLevel.ts';
+import { sanitizeLogData } from './sanitizeLogData.ts';
 
 interface LoggerServiceConfig {
   readonly logLevel: LogLevel;
@@ -13,8 +14,7 @@ export class LoggerServiceFactory {
       level: config.logLevel,
       base: null,
       serializers: {
-        err: stdSerializers.err,
-        error: stdSerializers.err,
+        err: (error: Error) => sanitizeLogData(stdSerializers.err(error)),
       },
     });
 

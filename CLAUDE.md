@@ -109,7 +109,9 @@ Routing is in `App.tsx` using React Router v7 with loaders. Forms use React Hook
 ### Backend
 
 - Use `LoggerService` (Pino) everywhere — never `console.log`.
-- Never log passwords, tokens, or PII.
+- Never log passwords, tokens or secrets (`LoggerService` redacts known keys like `password`, `token`, `secret` automatically). Emails may be logged when useful; prefer `userId` where available.
+- One log line per HTTP request, written by `HttpServer`: `debug` for successful reads, `info` for writes and 4xx, `warn` for security events and slow requests (>1s), `error` for 5xx. Don't log an error before throwing it, put the details in the error context instead.
+- Security events (`common/logger/securityEvents.ts`) go into the same line: pass `event` in the error context, or set `request.securityEvent` in the route on success.
 - All multi-step writes go in Drizzle transactions with serializable isolation.
 - TypeBox schemas for all request/response validation.
 - UUIDs v7 for primary keys, `snake_case` for DB columns and tables.

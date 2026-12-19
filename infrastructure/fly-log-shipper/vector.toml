@@ -67,7 +67,13 @@
     del(.fly)         # full Fly.io metadata object
     del(.host)
     del(.log)
-    del(.event)
+    del(.event)       # Fly metadata, replaced below with our own event name
+
+    # Security event name from the app (e.g. auth.login_failed), used by Grafana alerts
+    if is_string(pino.event) {
+      .event = pino.event
+    }
+
     del(.region)
   '''
 

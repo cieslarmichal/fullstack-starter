@@ -2,7 +2,9 @@ import type { TokenService } from '../../../../common/auth/tokenService.ts';
 import { UnauthorizedAccessError } from '../../../../common/errors/unathorizedAccessError.ts';
 import { IdService } from '../../../../common/id/idService.ts';
 import type { LoggerService } from '../../../../common/logger/loggerService.ts';
+import { securityEvents } from '../../../../common/logger/securityEvents.ts';
 import type { ExecutionContext } from '../../../../common/types/executionContext.ts';
+import type { UserRole } from '../../../../common/types/userRole.ts';
 import type { UserRepository } from '../../domain/repositories/userRepository.ts';
 import type { UserSessionRepository } from '../../domain/repositories/userSessionRepository.ts';
 import type { PasswordService } from '../services/passwordService.ts';
@@ -15,6 +17,8 @@ interface LoginData {
 interface LoginResult {
   readonly accessToken: string;
   readonly refreshToken: string;
+  readonly userId: string;
+  readonly role: UserRole;
 }
 
 export class LoginUserAction {
@@ -53,13 +57,22 @@ export class LoginUserAction {
     if (!user || user.isDeleted) {
       await this.passwordService.compareWithDummyHash(loginData.password);
 
-      throw new UnauthorizedAccessError({ reason: 'Invalid credentials' });
+      throw new UnauthorizedAccessError({
+        reason: 'Invalid credentials',
+        event: securityEvents.loginFailed,
+        email: normalizedEmail,
+      });
     }
 
     const isPasswordValid = await this.passwordService.comparePasswords(loginData.password, user.password);
 
     if (!isPasswordValid) {
-      throw new UnauthorizedAccessError({ reason: 'Invalid credentials' });
+      throw new UnauthorizedAccessError({
+        reason: 'Invalid credentials',
+        event: securityEvents.loginFailed,
+        email: normalizedEmail,
+        userId: user.id,
+      });
     }
 
     // Only someone who knows the password learns that the email still needs verifying.
@@ -75,12 +88,6 @@ export class LoginUserAction {
     const accessToken = this.tokenService.generateAccessToken({ userId: user.id, email: user.email, role: user.role });
     const refreshToken = this.tokenService.generateRefreshToken({ userId: user.id, sessionId, generation: 0 }, issuedAt);
 
-    this.loggerService.info({
-      message: 'User logged in successfully',
-      requestId: context.requestId,
-      userId: user.id,
-    });
-
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, userId: user.id, role: user.role };
   }
 }

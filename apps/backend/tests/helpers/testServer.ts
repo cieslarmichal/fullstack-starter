@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 
+import type { LoggerService } from '../../src/common/logger/loggerService.ts';
 import { LoggerServiceFactory } from '../../src/common/logger/loggerServiceFactory.ts';
 import { createConfig } from '../../src/core/config.ts';
 import type { EmailQueueService } from '../../src/core/emailQueueService.ts';
@@ -9,9 +10,12 @@ import { DatabaseClient } from '../../src/infrastructure/database/databaseClient
 let testServer: HttpServer | undefined;
 let testDatabase: DatabaseClient | undefined;
 
-export async function createTestContext(): Promise<{ server: FastifyInstance; databaseClient: DatabaseClient }> {
-  const config = createConfig();
-  const loggerService = LoggerServiceFactory.create({ logLevel: 'silent' });
+export async function createTestContext(
+  loggerService: LoggerService = LoggerServiceFactory.create({ logLevel: 'silent' }),
+): Promise<{ server: FastifyInstance; databaseClient: DatabaseClient }> {
+  const baseConfig = createConfig();
+  // Port 0 picks a free port, so tests do not collide with a running app.
+  const config = { ...baseConfig, server: { ...baseConfig.server, host: '127.0.0.1', port: 0 } };
 
   testDatabase = new DatabaseClient(config.database, loggerService);
   await testDatabase.testConnection();

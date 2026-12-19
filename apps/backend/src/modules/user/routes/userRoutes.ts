@@ -4,6 +4,7 @@ import { adminAuthorizationMiddleware, createAuthenticationMiddleware } from '..
 import type { TokenService } from '../../../common/auth/tokenService.ts';
 import { UnauthorizedAccessError } from '../../../common/errors/unathorizedAccessError.ts';
 import type { LoggerService } from '../../../common/logger/loggerService.ts';
+import { securityEvents } from '../../../common/logger/securityEvents.ts';
 import type { Config } from '../../../core/config.ts';
 import type { EmailQueueService } from '../../../core/emailQueueService.ts';
 import type { DatabaseClient } from '../../../infrastructure/database/databaseClient.ts';
@@ -233,6 +234,8 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
           requestId: request.id,
         },
       );
+
+      request.securityEvent = { event: securityEvents.loginSucceeded, userId: result.userId, role: result.role };
 
       reply.setCookie(refreshTokenCookie.name, result.refreshToken, refreshTokenCookie.config);
 
