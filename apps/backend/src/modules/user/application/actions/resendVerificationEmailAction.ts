@@ -105,7 +105,7 @@ export class ResendVerificationEmailAction {
         data: { verificationLink },
       };
 
-      await this.emailQueueService.queueEmail(user.email, emailTemplate);
+      await this.emailQueueService.queueEmail(user.email, emailTemplate, tx);
 
       this.loggerService.info({
         message: 'Account verification email requested',

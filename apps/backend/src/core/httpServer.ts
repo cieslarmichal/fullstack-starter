@@ -6,6 +6,7 @@ import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { fastify, type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { FastifySchemaValidationError } from 'fastify/types/schema.js';
 
+import { createRefreshTokenCookie } from '../common/auth/refreshTokenCookie.ts';
 import { TokenService } from '../common/auth/tokenService.ts';
 import { BaseError } from '../common/errors/baseError.ts';
 import { InputNotValidError } from '../common/errors/inputNotValidError.ts';
@@ -138,7 +139,10 @@ export class HttpServer {
       reply.header('X-Frame-Options', 'DENY');
       reply.header('Referrer-Policy', 'no-referrer');
       reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-      reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+      reply.header(
+        'Content-Security-Policy',
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      );
       reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
       reply.header('Cross-Origin-Opener-Policy', 'same-origin');
       reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -214,6 +218,8 @@ export class HttpServer {
   }
 
   private setupErrorHandler(): void {
+    const refreshTokenCookie = createRefreshTokenCookie(this.config);
+
     this.fastifyServer.setSchemaErrorFormatter((errors, dataVar) => {
       const { instancePath, message } = errors[0] as FastifySchemaValidationError;
 
@@ -230,7 +236,7 @@ export class HttpServer {
 
       if (error.name === 'AccountDisabledError') {
         // Clear refresh token cookie to prevent token refresh with disabled account
-        reply.clearCookie('refresh-token', { path: '/' });
+        reply.clearCookie(refreshTokenCookie.name, refreshTokenCookie.options);
       }
 
       if (error instanceof BaseError && statusCode !== 500) {
@@ -238,7 +244,9 @@ export class HttpServer {
       }
 
       if (statusCode === 429) {
-        return reply.status(429).send({ name: 'TooManyRequestsError', message: error.message || 'Rate limit exceeded' });
+        return reply
+          .status(429)
+          .send({ name: 'TooManyRequestsError', message: error.message || 'Rate limit exceeded' });
       }
 
       // Protocol-level problems raised by Fastify and its plugins (malformed JSON, payload too large, unsupported
@@ -265,8 +273,9 @@ export class HttpServer {
       return { error: error.name, err: error };
     }
 
-    const { event, userId, ...errorContext }: Record<string, unknown> =
-      error instanceof BaseError ? error.context : { reason: error.message };
+    const { event, userId, ...errorContext } = (
+      error instanceof BaseError ? error.context : { reason: error.message }
+    ) as Record<string, unknown>;
 
     return {
       error: error.name,
@@ -283,7 +292,7 @@ export class HttpServer {
       accessKeyId: this.config.aws.accessKeyId,
       secretAccessKey: this.config.aws.secretAccessKey,
       region: this.config.aws.region,
-      endpoint: this.config.aws.endpoint ?? undefined,
+      endpoint: this.config.aws.endpoint,
     };
     const s3Client = S3ClientFactory.create(s3Config);
     const s3Service = new S3Service(s3Client);

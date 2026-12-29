@@ -94,7 +94,7 @@ export class SendResetPasswordEmailAction {
         data: { resetLink },
       };
 
-      await this.emailQueueService.queueEmail(user.email, emailTemplate);
+      await this.emailQueueService.queueEmail(user.email, emailTemplate, tx);
 
       this.loggerService.info({
         message: 'Password reset email requested',

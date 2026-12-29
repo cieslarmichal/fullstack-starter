@@ -1,17 +1,8 @@
-import { Type, type Static } from '@fastify/type-provider-typebox';
+import { Type, type Static } from 'typebox';
 
 export const roleSchema = Type.Union([Type.Literal('admin'), Type.Literal('user')]);
 
 export const userSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  email: Type.String({ minLength: 1, maxLength: 255, format: 'email' }),
-  role: roleSchema,
-  isEmailVerified: Type.Boolean(),
-  isDeleted: Type.Boolean(),
-  createdAt: Type.String({ format: 'date-time' }),
-});
-
-export const adminUserSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   email: Type.String({ minLength: 1, maxLength: 255, format: 'email' }),
   role: roleSchema,
@@ -27,7 +18,7 @@ export const adminUsersQuerySchema = Type.Object({
 });
 
 export const adminUsersResponseSchema = Type.Object({
-  data: Type.Array(adminUserSchema),
+  data: Type.Array(userSchema),
   metadata: Type.Object({
     total: Type.Number(),
   }),
@@ -36,6 +27,11 @@ export const adminUsersResponseSchema = Type.Object({
 export const registerRequestSchema = Type.Object({
   email: Type.String({ minLength: 1, maxLength: 255, format: 'email' }),
   password: Type.String({ minLength: 8, maxLength: 64 }),
+});
+
+export const changePasswordRequestSchema = Type.Object({
+  currentPassword: Type.String({ minLength: 8, maxLength: 64 }),
+  newPassword: Type.String({ minLength: 8, maxLength: 64 }),
 });
 
 export const loginRequestSchema = Type.Object({
@@ -77,9 +73,18 @@ export const validateOneTimeTokenResponseSchema = Type.Object({
   valid: Type.Boolean(),
 });
 
+export type UserRole = Static<typeof roleSchema>;
 export type UserDto = Static<typeof userSchema>;
-export type AdminUserDto = Static<typeof adminUserSchema>;
+export type AdminUsersQuery = Static<typeof adminUsersQuerySchema>;
+export type AdminUsersResponse = Static<typeof adminUsersResponseSchema>;
 export type RegisterRequest = Static<typeof registerRequestSchema>;
+export type ChangePasswordRequest = Static<typeof changePasswordRequestSchema>;
 export type LoginRequest = Static<typeof loginRequestSchema>;
 export type LoginResponse = Static<typeof loginResponseSchema>;
 export type RefreshTokenResponse = Static<typeof refreshTokenResponseSchema>;
+export type VerifyEmailRequest = Static<typeof verifyEmailRequestSchema>;
+export type ResendVerificationRequest = Static<typeof resendVerificationRequestSchema>;
+export type SendResetPasswordEmailRequest = Static<typeof sendResetPasswordEmailRequestSchema>;
+export type ChangePasswordByTokenRequest = Static<typeof changePasswordByTokenRequestSchema>;
+export type ValidateOneTimeTokenRequest = Static<typeof validateOneTimeTokenRequestSchema>;
+export type ValidateOneTimeTokenResponse = Static<typeof validateOneTimeTokenResponseSchema>;

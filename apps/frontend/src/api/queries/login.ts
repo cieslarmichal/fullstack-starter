@@ -1,20 +1,14 @@
+import type { LoginRequest, LoginResponse } from '@packages/contracts';
+
 import { apiRequest } from '../apiRequest';
+import { startSession } from '../session';
 
-type LoginUserRequest = {
-  email: string;
-  password: string;
-};
-
-type LoginUserResponse = {
-  accessToken: string;
-};
-
-export const loginUser = async (input: LoginUserRequest): Promise<LoginUserResponse> => {
-  return apiRequest<LoginUserResponse>('/users/login', {
+export const loginUser = async (input: LoginRequest): Promise<void> => {
+  const { accessToken } = await apiRequest<LoginResponse>('/users/login', {
     method: 'POST',
-    body: {
-      email: input.email,
-      password: input.password,
-    },
+    body: input,
+    authenticated: false,
   });
+
+  startSession(accessToken);
 };

@@ -1,17 +1,16 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
-import { site } from '../config';
 import { LogOut, User } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import { Menubar, MenubarContent, MenubarItem, MenubarMenu, MenubarTrigger } from '@/components/ui/Menubar';
+import { useAuth } from '../auth/useAuth';
+import { site } from '../config';
 import { Button } from './ui/Button';
 import { Skeleton } from './ui/Skeleton';
 
 export default function Header() {
-  const { userData, userDataInitialized } = useContext(AuthContext);
+  const { user, isLoading } = useAuth();
   const navigate = useNavigate();
 
-  const initial = (userData?.email?.[0] || 'U').toUpperCase();
+  const initial = (user?.email[0] ?? 'U').toUpperCase();
 
   return (
     <header className="sticky top-0 z-50 bg-background border-b border-border">
@@ -31,11 +30,11 @@ export default function Header() {
         </div>
 
         <div className="flex-1 flex items-center justify-end gap-4">
-          {!userDataInitialized ? (
+          {isLoading ? (
             <div className="flex items-center gap-2 lg:gap-3">
               <Skeleton className="h-10 w-10 rounded-full bg-muted" />
             </div>
-          ) : userData ? (
+          ) : user ? (
             <div className="flex justify-end">
               <Menubar className="rounded-none space-x-0 border-none data-[state=open]:!bg-none">
                 <MenubarMenu>

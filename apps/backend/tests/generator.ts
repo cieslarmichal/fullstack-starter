@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { v7 as uuidv7 } from 'uuid';
+import { randomUUIDv7 } from 'node:crypto';
 
 import type { ExecutionContext } from '../src/common/types/executionContext.ts';
 import type { CreateUserData } from '../src/modules/user/domain/repositories/userRepository.ts';
@@ -35,7 +35,7 @@ export class Generator {
   }
 
   public static uuid(): string {
-    return uuidv7();
+    return randomUUIDv7();
   }
 
   public static arrayElement<T>(array: T[]): T {

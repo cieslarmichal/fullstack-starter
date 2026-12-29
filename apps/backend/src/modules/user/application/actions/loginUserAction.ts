@@ -1,3 +1,5 @@
+import { errorReasons } from '@packages/contracts';
+
 import type { TokenService } from '../../../../common/auth/tokenService.ts';
 import { UnauthorizedAccessError } from '../../../../common/errors/unathorizedAccessError.ts';
 import { IdService } from '../../../../common/id/idService.ts';
@@ -77,7 +79,7 @@ export class LoginUserAction {
 
     // Only someone who knows the password learns that the email still needs verifying.
     if (!user.isEmailVerified) {
-      throw new UnauthorizedAccessError({ reason: 'User email is not verified.', userId: user.id });
+      throw new UnauthorizedAccessError({ reason: errorReasons.emailNotVerified, userId: user.id });
     }
 
     const sessionId = IdService.generateUuid();
@@ -86,7 +88,10 @@ export class LoginUserAction {
     await this.userSessionRepository.create({ id: sessionId, userId: user.id, issuedAt });
 
     const accessToken = this.tokenService.generateAccessToken({ userId: user.id, email: user.email, role: user.role });
-    const refreshToken = this.tokenService.generateRefreshToken({ userId: user.id, sessionId, generation: 0 }, issuedAt);
+    const refreshToken = this.tokenService.generateRefreshToken(
+      { userId: user.id, sessionId, generation: 0 },
+      issuedAt,
+    );
 
     return { accessToken, refreshToken, userId: user.id, role: user.role };
   }

@@ -20,4 +20,5 @@ export interface UserSessionRepository {
   rotate(data: RotateUserSessionData, tx?: Transaction): Promise<UserSession>;
   revoke(sessionId: string, tx?: Transaction): Promise<void>;
   revokeAllForUser(userId: string, exceptSessionId?: string, tx?: Transaction): Promise<void>;
+  deleteLastRotatedBefore(date: Date): Promise<void>;
 }

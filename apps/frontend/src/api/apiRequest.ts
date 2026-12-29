@@ -1,181 +1,120 @@
+import type { RefreshTokenResponse } from '@packages/contracts';
+
 import { config } from '../config';
-import { ApiError } from './ApiError.ts';
-import { refreshToken } from './queries/refreshToken';
-import { clearSessionHint, hasSessionHint, setSessionHint } from './sessionHint';
+
+import { ApiError, type ApiErrorContext } from './ApiError';
+import { endSession, getAccessToken, startSession } from './session';
+import { hasSessionHint } from './sessionHint';
+import { getTokenExpiryMs } from './tokenExpiry';
 
 interface ErrorResponse {
   name?: string;
   message?: string;
-  context?: Record<string, unknown>;
+  context?: ApiErrorContext;
 }
 
-interface ApiRequestConfig {
+interface ApiRequestOptions {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   body?: unknown;
   params?: URLSearchParams;
+  // Set to false for requests that must not carry or refresh the current session, e.g. login.
+  authenticated?: boolean;
 }
 
-// Store the current access token value directly
-let currentAccessToken: string | null = null;
-let onTokenRefresh: ((newToken: string) => void) | null = null;
-// Global single-flight promise to serialize refresh calls across the app
-let refreshPromise: Promise<{ accessToken: string }> | null = null;
-// Track if we've attempted initial auth
-let hasAttemptedInitialAuth = false;
+const EXPIRY_MARGIN_MS = 10_000;
 
-export const setAccessToken = (token: string | null) => {
-  currentAccessToken = token;
-  hasAttemptedInitialAuth = true;
+const toApiError = async (response: Response): Promise<ApiError> => {
+  const error = (await response.json().catch(() => null)) as ErrorResponse | null;
+
+  return new ApiError(
+    error?.name ?? 'UnknownError',
+    error?.message ?? (response.statusText || 'Request failed'),
+    response.status,
+    error?.context,
+  );
 };
 
-const getAccessToken = () => currentAccessToken;
+let refreshPromise: Promise<void> | null = null;
 
-export const setTokenRefreshCallback = (callback: (newToken: string) => void) => {
-  onTokenRefresh = callback;
-};
+const refresh = async (): Promise<void> => {
+  const response = await fetch(`${config.backendUrl}/users/refresh-token`, { method: 'POST', credentials: 'include' });
 
-// Public helper to request an access token refresh in a single-flight manner
-// Ensures concurrent callers share the same promise and only one network call is made
-export const requestAccessTokenRefresh = async (): Promise<{ accessToken: string }> => {
-  if (refreshPromise) {
-    return refreshPromise;
+  if (!response.ok) {
+    // Only forget the session when the backend rejected it, not on network failures or server errors.
+    if (response.status === 401 || response.status === 403) {
+      endSession();
+    }
+
+    throw await toApiError(response);
   }
 
-  refreshPromise = (async () => {
-    if (!hasSessionHint()) {
-      throw new ApiError('UnauthorizedAccessError', 'No active session', 401);
-    }
+  const { accessToken } = (await response.json()) as RefreshTokenResponse;
 
-    let res: { accessToken: string };
-
-    try {
-      res = await refreshToken();
-    } catch (error) {
-      // Only forget the session when the backend rejected it, not on network failures.
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        clearSessionHint();
-      }
-      throw error;
-    }
-
-    setSessionHint();
-    // Update the module-level token immediately
-    currentAccessToken = res.accessToken;
-    // Also notify the callback for React state updates
-    if (onTokenRefresh) {
-      onTokenRefresh(res.accessToken);
-    }
-    return res;
-  })();
-
-  try {
-    return await refreshPromise;
-  } finally {
-    // Delay clearing to allow any immediate follow-up requests to see the promise
-    setTimeout(() => {
-      refreshPromise = null;
-    }, 100);
-  }
+  startSession(accessToken);
 };
 
-export const apiRequest = async <T>(endpoint: string, options: ApiRequestConfig): Promise<T> => {
-  const { method, body, params } = options;
+// Single-flight: concurrent callers share one refresh request.
+const refreshAccessToken = (): Promise<void> => {
+  refreshPromise ??= refresh().finally(() => {
+    refreshPromise = null;
+  });
 
-  const url = params ? `${config.backendUrl}${endpoint}?${params}` : `${config.backendUrl}${endpoint}`;
+  return refreshPromise;
+};
 
-  const makeRequest = async (token?: string): Promise<Response> => {
-    const headers: Record<string, string> = {};
+const needsRefresh = (): boolean => {
+  const token = getAccessToken();
+
+  if (!token) {
+    return hasSessionHint();
+  }
+
+  const expiresAt = getTokenExpiryMs(token);
+
+  return expiresAt !== null && Date.now() >= expiresAt - EXPIRY_MARGIN_MS;
+};
+
+export const apiRequest = async <T>(endpoint: string, options: ApiRequestOptions): Promise<T> => {
+  const { method, body, params, authenticated = true } = options;
+
+  const url = `${config.backendUrl}${endpoint}${params?.size ? `?${params.toString()}` : ''}`;
+
+  const send = (token: string | null): Promise<Response> => {
+    const headers = new Headers();
 
     if (token) {
-      headers.Authorization = `Bearer ${token}`;
+      headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const requestConfig: RequestInit = {
-      method,
-      headers,
-      credentials: 'include',
-    };
-
-    if (body) {
-      if (body instanceof FormData) {
-        requestConfig.body = body;
-      } else {
-        requestConfig.body = JSON.stringify(body);
-        headers['Content-Type'] = 'application/json';
-      }
+    if (body === undefined || body instanceof FormData) {
+      return fetch(url, { method, headers, credentials: 'include', body: body ?? null });
     }
 
-    return fetch(url, requestConfig);
+    headers.set('Content-Type', 'application/json');
+
+    return fetch(url, { method, headers, credentials: 'include', body: JSON.stringify(body) });
   };
 
-  // If we haven't attempted initial auth yet and don't have a token, trigger refresh
-  if (
-    !hasAttemptedInitialAuth &&
-    !currentAccessToken &&
-    endpoint !== '/users/refresh-token' &&
-    endpoint !== '/users/login'
-  ) {
-    try {
-      await requestAccessTokenRefresh();
-    } catch {
-      // Continue anyway, request will likely get 401
-    }
+  if (authenticated && needsRefresh()) {
+    // On failure send the request anyway: public endpoints work without a session, others answer with a 401.
+    await refreshAccessToken().catch(() => undefined);
   }
 
-  // If a refresh is already in progress, wait for it to complete before making the request
-  if (refreshPromise && endpoint !== '/users/refresh-token' && endpoint !== '/users/login') {
-    try {
-      await refreshPromise;
-    } catch {
-      // If refresh fails, continue with the request (it will get a 401 and handle it)
-    }
-  }
+  const token = authenticated ? getAccessToken() : null;
+  let response = await send(token);
 
-  const accessToken = getAccessToken();
-  let response = await makeRequest(accessToken || undefined);
-
-  if (!response.ok && response.status === 401 && endpoint !== '/users/login') {
-    try {
-      const refreshResponse = await requestAccessTokenRefresh();
-      response = await makeRequest(refreshResponse.accessToken);
-    } catch (refreshError) {
-      throw new Error(`Authentication failed: ${String(refreshError)}`, { cause: refreshError });
+  if (response.status === 401 && token) {
+    // Another request may have refreshed the token in the meantime.
+    if (getAccessToken() === token) {
+      await refreshAccessToken();
     }
+
+    response = await send(getAccessToken());
   }
 
   if (!response.ok) {
-    let errorResponse: ErrorResponse | null;
-
-    try {
-      errorResponse = await response.json();
-    } catch {
-      // If response is not JSON, fall back to generic error
-      throw new ApiError('NetworkError', response.statusText || 'Request failed', response.status);
-    }
-
-    throw new ApiError(
-      errorResponse?.name || 'UnknownError',
-      errorResponse?.message || response.statusText || 'Request failed',
-      response.status,
-      errorResponse?.context,
-    );
+    throw await toApiError(response);
   }
 
-  if (response.status === 204) {
-    return null as unknown as T;
-  }
-
-  const responseData = await response.json();
-
-  if (endpoint === '/users/login' && response.ok) {
-    setSessionHint();
-    // Update the module-level token immediately
-    currentAccessToken = responseData.accessToken;
-    // Also notify the callback for React state updates
-    if (onTokenRefresh) {
-      onTokenRefresh(responseData.accessToken);
-    }
-  }
-
-  return responseData;
+  return (response.status === 204 ? null : await response.json()) as T;
 };

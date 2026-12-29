@@ -5,5 +5,9 @@
       "sameSite": "lax",
       "domain": ".staging.fullstack-starter.com"
     }
+  },
+  "frontendUrl": "https://staging.fullstack-starter.com",
+  "resend": {
+    "fromEmail": "Fullstack Starter <noreply@fullstack-starter.com>"
   }
 }

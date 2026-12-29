@@ -1,4 +1,7 @@
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+
+import { InputNotValidError } from '../errors/inputNotValidError.ts';
 
 import { ImageOptimizationService } from './imageOptimizationService.ts';
 
@@ -63,10 +66,21 @@ describe('ImageOptimizationService', () => {
       expect(result.buffer).toBeInstanceOf(Buffer);
     });
 
+    it('applies the EXIF orientation of phone photos', async () => {
+      const rotatedPhoto = await sharp({ create: { width: 40, height: 20, channels: 3, background: 'red' } })
+        .withMetadata({ orientation: 6 })
+        .jpeg()
+        .toBuffer();
+
+      const result = await service.optimizeImage(rotatedPhoto);
+
+      expect(result).toMatchObject({ width: 20, height: 40 });
+    });
+
     it('should throw error for invalid image buffer', async () => {
       const invalidBuffer = Buffer.from('not an image');
 
-      await expect(service.optimizeImage(invalidBuffer)).rejects.toThrow('Image optimization failed');
+      await expect(service.optimizeImage(invalidBuffer)).rejects.toThrow(InputNotValidError);
     });
   });
 
@@ -83,13 +97,13 @@ describe('ImageOptimizationService', () => {
       const testBuffer = createTestImage();
       const maxSize = 10; // Very small limit
 
-      await expect(service.validateImage(testBuffer, maxSize)).rejects.toThrow('exceeds maximum allowed size');
+      await expect(service.validateImage(testBuffer, maxSize)).rejects.toThrow(InputNotValidError);
     });
 
     it('should throw error for invalid image format', async () => {
       const invalidBuffer = Buffer.from('not an image');
 
-      await expect(service.validateImage(invalidBuffer)).rejects.toThrow('Image validation failed');
+      await expect(service.validateImage(invalidBuffer)).rejects.toThrow(InputNotValidError);
     });
 
     it('should accept various image formats', async () => {

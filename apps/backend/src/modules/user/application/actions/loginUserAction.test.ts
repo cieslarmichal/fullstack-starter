@@ -141,7 +141,9 @@ describe('LoginUserAction', () => {
         .catch((error: unknown) => error);
 
       expect(wrongPassword).toBeInstanceOf(UnauthorizedAccessError);
-      expect((wrongPassword as UnauthorizedAccessError).toJSON()).toMatchObject({ context: { reason: 'Invalid credentials' } });
+      expect((wrongPassword as UnauthorizedAccessError).toJSON()).toMatchObject({
+        context: { reason: 'Invalid credentials' },
+      });
       expect((rightPassword as UnauthorizedAccessError).toJSON()).toMatchObject({
         context: { reason: 'User email is not verified.' },
       });

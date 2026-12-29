@@ -1,28 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { errorReasons } from '@packages/contracts/errorReasons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Mail, Lock, EyeIcon, EyeOffIcon } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link } from 'react-router';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/Button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
 import { Input } from '@/components/ui/Input';
-import { loginUser } from '../api/queries/login';
-import { getMyUser } from '../api/queries/getMyUser';
+import { emailSchema } from '@/lib/authSchemas';
 import { ApiError } from '../api/ApiError';
+import { loginUser } from '../api/queries/login';
+import { currentUserQuery } from '../auth/currentUser';
 
 const formSchema = z.object({
-  email: z.string().email().max(64),
+  email: emailSchema,
   password: z.string().min(8).max(64),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 export default function LoginForm() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as { from?: Location })?.from?.pathname;
+  const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<FormValues>({
@@ -36,13 +37,9 @@ export default function LoginForm() {
 
   async function onSubmit(values: FormValues) {
     try {
-      await loginUser({ email: values.email, password: values.password });
-      const user = await getMyUser();
-      if (user.role === 'admin') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate(from ?? '/', { replace: true });
-      }
+      await loginUser(values);
+      // PublicRoute redirects as soon as the user is loaded.
+      await queryClient.query({ ...currentUserQuery, staleTime: 0 });
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.isErrorType('TooManyRequestsError')) {
@@ -52,16 +49,12 @@ export default function LoginForm() {
           return;
         }
 
-        if (error.isErrorType('ForbiddenAccessError')) {
-          const reason = error.getContextValue<string>('reason');
-
-          if (reason === 'User email is not verified.') {
-            form.setError('root', {
-              message:
-                'Your account has not been activated yet. Check your email inbox (including spam folder) and click the activation link.',
-            });
-            return;
-          }
+        if (error.getContextValue('reason') === errorReasons.emailNotVerified) {
+          form.setError('root', {
+            message:
+              'Your account has not been activated yet. Check your email inbox (including spam folder) and click the activation link.',
+          });
+          return;
         }
 
         if (error.isErrorType('UnauthorizedAccessError')) {
@@ -78,7 +71,7 @@ export default function LoginForm() {
       }
 
       form.setError('root', {
-        message: 'Invalid email address or password',
+        message: 'An error occurred during login',
       });
     }
   }

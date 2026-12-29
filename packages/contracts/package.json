@@ -1,0 +1,18 @@
+{
+  "name": "@packages/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./errorReasons": "./src/errorReasons.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "build:dev": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "npm run lint -- --fix"
+  },
+  "dependencies": {
+    "typebox": "1.4.13"
+  }
+}

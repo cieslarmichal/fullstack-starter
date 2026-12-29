@@ -17,5 +17,9 @@
     "refresh": {
       "secret": "12321313423565365654546654121890008b"
     }
+  },
+  "frontendUrl": "http://localhost:5173",
+  "resend": {
+    "fromEmail": "Fullstack Starter <noreply@example.com>"
   }
 }

@@ -1,21 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { z } from 'zod';
 import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useNavigate } from 'react-router';
+import { z } from 'zod';
 
 import { Button } from '@/components/ui/Button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
 import { Input } from '@/components/ui/Input';
-import EmailConfirmationStep from '../components/EmailConfirmationStep';
-import { sendResetPasswordEmail } from '../api/queries/sendResetPasswordEmail';
+import { emailSchema } from '@/lib/authSchemas';
 import { ApiError } from '../api/ApiError';
+import { sendResetPasswordEmail } from '../api/queries/sendResetPasswordEmail';
+import EmailConfirmationStep from '../components/EmailConfirmationStep';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';
 
 const formSchema = z.object({
-  email: z.string().email().max(254),
+  email: emailSchema,
 });
 
 type FormValues = z.infer<typeof formSchema>;

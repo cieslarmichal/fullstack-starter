@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components/ui/Button';
+import { Link, useNavigate } from 'react-router';
 import RegisterForm from '../components/RegisterForm';
+import { Button } from '../components/ui/Button';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';
 

@@ -1,5 +1,5 @@
 import { customAlphabet } from 'nanoid';
-import { v7 as uuid } from 'uuid';
+import { randomUUIDv7 } from 'node:crypto';
 
 export class IdService {
   private static readonly allowedNanoidCharacters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -7,7 +7,7 @@ export class IdService {
   private static readonly nanoidGenerator = customAlphabet(this.allowedNanoidCharacters, this.nanoidLength);
 
   public static generateUuid(): string {
-    return uuid();
+    return randomUUIDv7();
   }
 
   public static generateNanoid(): string {

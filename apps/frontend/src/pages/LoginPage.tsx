@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import LoginForm from '../components/LoginForm';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';

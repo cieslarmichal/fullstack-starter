@@ -5,6 +5,7 @@ import type { LoggerService } from '../../common/logger/loggerService.ts';
 import type { Config } from '../../core/config.ts';
 
 import * as schema from './schema.ts';
+import { withSerializationRetry } from './serializationRetry.ts';
 
 export class DatabaseClient {
   private pool: Pool;
@@ -45,10 +46,14 @@ export class DatabaseClient {
     await this.db.execute('SELECT 1');
   }
 
+  // Serializable by default and retried on serialization failures, so the callback may run more than once:
+  // keep side effects that are not part of the transaction out of it.
   public async transaction<T>(
     callback: Parameters<typeof this.db.transaction<T>>[0],
     options?: Parameters<typeof this.db.transaction<T>>[1],
   ): Promise<T> {
-    return this.db.transaction<T>(callback, options);
+    return withSerializationRetry(() =>
+      this.db.transaction<T>(callback, { isolationLevel: 'serializable', ...options }),
+    );
   }
 }

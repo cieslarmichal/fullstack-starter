@@ -41,5 +41,9 @@
       "sameSite": "lax",
       "domain": ".fullstack-starter.com"
     }
+  },
+  "frontendUrl": "https://fullstack-starter.com",
+  "resend": {
+    "fromEmail": "Fullstack Starter <noreply@fullstack-starter.com>"
   }
 }

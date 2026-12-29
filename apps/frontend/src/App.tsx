@@ -1,139 +1,83 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { lazy, StrictMode, Suspense } from 'react';
-import { AuthContextProvider } from './context/AuthContextProvider.tsx';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { type ComponentType, StrictMode } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 
+import { queryClient } from './api/queryClient';
+import AdminRoute from './auth/adminRoute';
+import PrivateRoute from './auth/privateRoute';
+import PublicRoute from './auth/publicRoute';
+import { useAuth } from './auth/useAuth';
+import { TooltipProvider } from './components/ui/Tooltip';
+import ErrorPage from './pages/ErrorPage';
+import HomePage from './pages/HomePage';
 import Root from './pages/Root';
-import { CookiesProvider } from 'react-cookie';
-import HomePage from './pages/HomePage.tsx';
-import { useContext } from 'react';
-import { Navigate } from 'react-router-dom';
-import { AuthContext } from './context/AuthContext.tsx';
-import { TooltipProvider } from './components/ui/Tooltip.tsx';
-import PrivateRoute from './auth/privateRoute.tsx';
-import PublicRoute from './auth/publicRoute.tsx';
-import AdminRoute from './auth/adminRoute.tsx';
-import LogoutPage from './pages/LogoutPage.tsx';
-import LoginPage from './pages/LoginPage.tsx';
-import RegisterPage from './pages/RegisterPage.tsx';
-import ForgotPasswordPage from './pages/ForgotPasswordPage.tsx';
-import NewPasswordPage from './pages/NewPasswordPage.tsx';
-import VerifyEmailPage from './pages/VerifyEmailPage.tsx';
-import NotFoundPage from './pages/NotFoundPage.tsx';
-import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import ErrorPage from './pages/ErrorPage.tsx';
 
 function HomeRoute() {
-  const { userData } = useContext(AuthContext);
-  if (userData?.role === 'admin') return <Navigate to="/admin" replace />;
-  return <HomePage />;
+  const { user } = useAuth();
+
+  return user?.role === 'admin' ? (
+    <Navigate
+      to="/admin"
+      replace
+    />
+  ) : (
+    <HomePage />
+  );
 }
 
-const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage.tsx'));
-const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.tsx'));
-const MyProfilePage = lazy(() => import('./pages/MyProfilePage.tsx'));
+const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default });
 
 const router = createBrowserRouter([
   {
     path: '/',
     element: <Root />,
     errorElement: <ErrorPage />,
+    HydrateFallback: () => null,
     children: [
       {
-        index: true,
-        element: <HomeRoute />,
-      },
-      {
-        path: '/login',
-        element: (
-          <PublicRoute>
-            <LoginPage />
-          </PublicRoute>
-        ),
-      },
-      {
-        path: '/register',
-        element: (
-          <PublicRoute>
-            <RegisterPage />
-          </PublicRoute>
-        ),
-      },
-      {
-        path: '/forgot-password',
-        element: <ForgotPasswordPage />,
-      },
-      {
-        path: '/new-password',
-        element: <NewPasswordPage />,
-      },
-      {
-        path: '/verify-email',
-        element: <VerifyEmailPage />,
-      },
-      {
-        path: '/logout',
-        element: (
-          <PrivateRoute>
-            <LogoutPage />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: '/profile',
-        element: (
-          <PrivateRoute>
-            <ErrorBoundary>
-              <Suspense>
-                <MyProfilePage />
-              </Suspense>
-            </ErrorBoundary>
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: '/admin',
-        element: (
-          <AdminRoute>
-            <ErrorBoundary>
-              <Suspense>
-                <AdminDashboardPage />
-              </Suspense>
-            </ErrorBoundary>
-          </AdminRoute>
-        ),
-      },
-      {
-        path: '/admin/users',
-        element: (
-          <AdminRoute>
-            <ErrorBoundary>
-              <Suspense>
-                <AdminUsersPage />
-              </Suspense>
-            </ErrorBoundary>
-          </AdminRoute>
-        ),
-      },
-      {
-        path: '*',
-        element: <NotFoundPage />,
+        // Errors of a single page are shown inside the layout.
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <HomeRoute /> },
+          { path: 'forgot-password', lazy: page(() => import('./pages/ForgotPasswordPage')) },
+          { path: 'new-password', lazy: page(() => import('./pages/NewPasswordPage')) },
+          { path: 'verify-email', lazy: page(() => import('./pages/VerifyEmailPage')) },
+          { path: 'logout', lazy: page(() => import('./pages/LogoutPage')) },
+          {
+            element: <PublicRoute />,
+            children: [
+              { path: 'login', lazy: page(() => import('./pages/LoginPage')) },
+              { path: 'register', lazy: page(() => import('./pages/RegisterPage')) },
+            ],
+          },
+          {
+            element: <PrivateRoute />,
+            children: [{ path: 'profile', lazy: page(() => import('./pages/MyProfilePage')) }],
+          },
+          {
+            path: 'admin',
+            element: <AdminRoute />,
+            children: [
+              { index: true, lazy: page(() => import('./pages/AdminDashboardPage')) },
+              { path: 'users', lazy: page(() => import('./pages/AdminUsersPage')) },
+            ],
+          },
+          { path: '*', lazy: page(() => import('./pages/NotFoundPage')) },
+        ],
       },
     ],
   },
 ]);
 
-function App() {
+export default function App() {
   return (
     <StrictMode>
-      <CookiesProvider>
-        <AuthContextProvider>
-          <TooltipProvider>
-            <RouterProvider router={router} />
-          </TooltipProvider>
-        </AuthContextProvider>
-      </CookiesProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </QueryClientProvider>
     </StrictMode>
   );
 }
-
-export default App;

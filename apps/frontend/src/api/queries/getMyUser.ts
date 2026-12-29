@@ -1,8 +1,5 @@
-import { apiRequest } from '../apiRequest';
-import { User } from '../types/user';
+import type { UserDto } from '@packages/contracts';
 
-export const getMyUser = async (): Promise<User> => {
-  return apiRequest<User>('/users/me', {
-    method: 'GET',
-  });
-};
+import { apiRequest } from '../apiRequest';
+
+export const getMyUser = (): Promise<UserDto> => apiRequest('/users/me', { method: 'GET' });

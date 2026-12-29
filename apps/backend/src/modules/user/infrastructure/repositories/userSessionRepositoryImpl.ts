@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, lt, ne } from 'drizzle-orm';
 
 import { IdService } from '../../../../common/id/idService.ts';
 import type { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
@@ -99,12 +99,16 @@ export class UserSessionRepositoryImpl implements UserSessionRepository {
       );
   }
 
+  public async deleteLastRotatedBefore(date: Date): Promise<void> {
+    await this.databaseClient.db.delete(userSessions).where(lt(userSessions.lastRotatedAt, date));
+  }
+
   private map(row: typeof userSessions.$inferSelect): UserSession {
     return {
       id: row.id,
       userId: row.userId,
       generation: row.generation,
-      prevUsableUntil: row.prevUsableUntil ?? null,
+      prevUsableUntil: row.prevUsableUntil,
       lastRotatedAt: row.lastRotatedAt,
       status: row.status as UserSession['status'],
       createdAt: row.createdAt,

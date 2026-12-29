@@ -3,17 +3,15 @@ export interface ApiErrorContext {
 }
 
 export class ApiError extends Error {
-  public readonly name: string;
+  public override readonly name: string;
   public readonly status: number;
-  public readonly context?: ApiErrorContext;
+  public readonly context: ApiErrorContext | undefined;
 
   constructor(name: string, message: string, status: number, context?: ApiErrorContext) {
     super(message);
     this.name = name;
     this.status = status;
     this.context = context;
-
-    Object.setPrototypeOf(this, ApiError.prototype);
   }
 
   public isErrorType(errorName: string): boolean {

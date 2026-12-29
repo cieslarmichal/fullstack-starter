@@ -80,7 +80,7 @@ export class OneTimeTokenRepositoryImpl implements OneTimeTokenRepository {
       tokenHash: row.tokenHash,
       purpose: row.purpose,
       expiresAt: row.expiresAt,
-      usedAt: row.usedAt ?? null,
+      usedAt: row.usedAt,
       createdAt: row.createdAt,
     };
   }

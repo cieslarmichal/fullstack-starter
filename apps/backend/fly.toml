@@ -1,5 +1,7 @@
 app = 'fullstack-starter-backend'
 primary_region = 'fra'
+# Fly waits only 5 seconds by default. Has to stay above `shutdownTimeoutMs` in src/index.ts.
+kill_timeout = 30
 
 [build]
   dockerfile = './Dockerfile'

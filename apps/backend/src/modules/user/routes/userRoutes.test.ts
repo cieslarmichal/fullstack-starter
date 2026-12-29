@@ -1,3 +1,4 @@
+import type { LoginResponse, UserDto } from '@packages/contracts';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,8 +12,6 @@ import type { DatabaseClient } from '../../../infrastructure/database/databaseCl
 import { users } from '../../../infrastructure/database/schema.ts';
 import { OneTimeTokenRepositoryImpl } from '../infrastructure/repositories/oneTimeTokenRepositoryImpl.ts';
 import { UserRepositoryImpl } from '../infrastructure/repositories/userRepositoryImpl.ts';
-
-import type { AdminUserDto, LoginResponse, UserDto } from './userSchemas.ts';
 
 describe('User Routes Integration Tests', () => {
   let server: FastifyInstance;
@@ -614,7 +613,7 @@ describe('User Routes Integration Tests', () => {
       expect(response.statusCode).toBe(401);
     });
 
-    it('should return 401 with wrong current password', async () => {
+    it('should return 400 with wrong current password', async () => {
       const userData = { email: Generator.email(), password: Generator.password() };
       await registerVerifiedUser(userData);
 
@@ -632,7 +631,7 @@ describe('User Routes Integration Tests', () => {
         payload: { currentPassword: Generator.password(), newPassword: Generator.password() },
       });
 
-      expect(response.statusCode).toBe(401);
+      expect(response.statusCode).toBe(400);
     });
   });
 
@@ -667,7 +666,7 @@ describe('User Routes Integration Tests', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      const body = response.json<{ data: AdminUserDto[]; metadata: { total: number } }>();
+      const body = response.json<{ data: UserDto[]; metadata: { total: number } }>();
       expect(Array.isArray(body.data)).toBe(true);
       expect(body.metadata.total).toBeTypeOf('number');
       expect(body.metadata.total).toBeGreaterThanOrEqual(1);
@@ -692,7 +691,7 @@ describe('User Routes Integration Tests', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      const body = response.json<{ data: AdminUserDto[]; metadata: { total: number } }>();
+      const body = response.json<{ data: UserDto[]; metadata: { total: number } }>();
       expect(body.data).toHaveLength(1);
       expect(body.data[0]?.email).toBe(adminData.email);
     });

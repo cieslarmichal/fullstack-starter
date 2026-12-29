@@ -1,22 +1,27 @@
-import { useContext } from 'react';
-import { Navigate } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext.tsx';
+import { type Location, Navigate, Outlet, useLocation } from 'react-router';
 
-export default function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { userData, userDataInitialized } = useContext(AuthContext);
+import { useAuth } from './useAuth';
 
-  if (!userDataInitialized) {
+// Pages for signed-out visitors. Signing in re-renders this guard, which then sends the user
+// to the page they originally asked for, so the login form does not navigate on its own.
+export default function PublicRoute() {
+  const { user, isLoading } = useAuth();
+  const { state } = useLocation() as Location<{ from?: Location } | null>;
+
+  if (isLoading) {
     return null;
   }
 
-  if (userData) {
-    return (
-      <Navigate
-        to={userData.role === 'admin' ? '/admin' : '/'}
-        replace
-      />
-    );
+  if (!user) {
+    return <Outlet />;
   }
 
-  return <>{children}</>;
+  const home = user.role === 'admin' ? '/admin' : '/';
+
+  return (
+    <Navigate
+      to={state?.from ?? home}
+      replace
+    />
+  );
 }

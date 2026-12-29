@@ -1,3 +1,4 @@
+import type { UserRole } from '../../../../common/types/userRole.ts';
 import type { Transaction } from '../../../../infrastructure/database/transaction.ts';
 import type { User } from '../types/user.ts';
 
@@ -15,8 +16,8 @@ export interface UpdateUserData {
 }
 
 export interface AccountStatus {
-  readonly exists: boolean;
   readonly isDeleted: boolean;
+  readonly role: UserRole;
 }
 
 export interface FindManyUsersParams {
@@ -33,5 +34,5 @@ export interface UserRepository {
   findMany(params: FindManyUsersParams): Promise<User[]>;
   count(email?: string): Promise<number>;
   delete(id: string): Promise<void>;
-  getAccountStatus(userId: string): Promise<AccountStatus>;
+  getAccountStatus(userId: string): Promise<AccountStatus | null>;
 }

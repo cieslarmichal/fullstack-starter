@@ -1,16 +1,6 @@
+import type { ChangePasswordByTokenRequest } from '@packages/contracts';
+
 import { apiRequest } from '../apiRequest';
 
-type ChangePasswordByTokenRequest = {
-  token: string;
-  password: string;
-};
-
-export const changePasswordByToken = async (input: ChangePasswordByTokenRequest): Promise<void> => {
-  await apiRequest<void>('/users/change-password-by-token', {
-    method: 'POST',
-    body: {
-      token: input.token,
-      newPassword: input.password,
-    },
-  });
-};
+export const changePasswordByToken = (input: ChangePasswordByTokenRequest): Promise<null> =>
+  apiRequest('/users/change-password-by-token', { method: 'POST', body: input });

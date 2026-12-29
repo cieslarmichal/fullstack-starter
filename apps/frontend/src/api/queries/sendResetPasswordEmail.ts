@@ -1,14 +1,6 @@
+import type { SendResetPasswordEmailRequest } from '@packages/contracts';
+
 import { apiRequest } from '../apiRequest';
 
-type SendResetPasswordEmailRequest = {
-  email: string;
-};
-
-export const sendResetPasswordEmail = async (input: SendResetPasswordEmailRequest): Promise<void> => {
-  await apiRequest<void>('/users/send-reset-password-email', {
-    method: 'POST',
-    body: {
-      email: input.email,
-    },
-  });
-};
+export const sendResetPasswordEmail = (input: SendResetPasswordEmailRequest): Promise<null> =>
+  apiRequest('/users/send-reset-password-email', { method: 'POST', body: input });

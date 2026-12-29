@@ -1,26 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { useState } from 'react';
 import { Mail, Lock, EyeIcon, EyeOffIcon, InfoIcon } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/Button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
 import { Input } from '@/components/ui/Input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
-import { registerUser } from '../api/queries/register';
+import { emailSchema, newPasswordSchema } from '@/lib/authSchemas';
 import { ApiError } from '../api/ApiError';
+import { registerUser } from '../api/queries/register';
 
 const formSchema = z.object({
-  email: z.string().email('Invalid email address').max(64),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(64)
-    .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-    .regex(/\d/, 'Password must contain at least one digit')
-    .regex(/[!@#$%^&*(),.?":{}|<>]/, 'Password must contain at least one special character'),
+  email: emailSchema,
+  password: newPasswordSchema,
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -43,7 +37,7 @@ export default function RegisterForm({ onSuccess }: Props) {
 
   async function onSubmit(values: FormValues) {
     try {
-      await registerUser({ email: values.email, password: values.password });
+      await registerUser(values);
       onSuccess?.();
     } catch (error) {
       if (error instanceof ApiError) {

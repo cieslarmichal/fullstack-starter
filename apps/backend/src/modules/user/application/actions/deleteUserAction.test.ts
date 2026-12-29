@@ -7,6 +7,7 @@ import { createConfig } from '../../../../core/config.ts';
 import { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
 import { users } from '../../../../infrastructure/database/schema.ts';
 import { UserRepositoryImpl } from '../../infrastructure/repositories/userRepositoryImpl.ts';
+import { UserSessionRepositoryImpl } from '../../infrastructure/repositories/userSessionRepositoryImpl.ts';
 
 import { DeleteUserAction } from './deleteUserAction.ts';
 
@@ -22,7 +23,12 @@ describe('DeleteUserAction', () => {
     databaseClient = new DatabaseClient(config.database, loggerService);
     userRepository = new UserRepositoryImpl(databaseClient);
 
-    deleteUserAction = new DeleteUserAction(userRepository, loggerService, databaseClient);
+    deleteUserAction = new DeleteUserAction(
+      userRepository,
+      new UserSessionRepositoryImpl(databaseClient),
+      loggerService,
+      databaseClient,
+    );
 
     await databaseClient.db.delete(users);
   });

@@ -1,5 +1,5 @@
-import { Type, type FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import { Readable } from 'node:stream';
+import { type FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import { uploadImageResponseSchema } from '@packages/contracts';
 
 import { createAuthenticationMiddleware } from '../../common/auth/authMiddleware.ts';
 import type { TokenService } from '../../common/auth/tokenService.ts';
@@ -32,9 +32,7 @@ export const imageRoutes: FastifyPluginAsyncTypebox<{
   fastify.post('/images', {
     schema: {
       response: {
-        201: Type.Object({
-          imageId: Type.String(),
-        }),
+        201: uploadImageResponseSchema,
       },
     },
     config: {
@@ -71,21 +69,11 @@ export const imageRoutes: FastifyPluginAsyncTypebox<{
           });
         }
 
-        const { file: data, mimetype } = file;
-
-        const chunks: Uint8Array[] = [];
-        for await (const chunk of data) {
-          chunks.push(chunk as Uint8Array);
-        }
-        const buffer = Buffer.concat(chunks);
-        const fileSize = buffer.length;
+        // Unlike reading the stream by hand, toBuffer rejects a file cut off at the size limit (413).
+        const data = await file.toBuffer();
 
         const { imageId } = await uploadImageAction.execute(
-          {
-            data: Readable.from(buffer),
-            contentType: mimetype,
-            fileSize,
-          },
+          { data, contentType: file.mimetype },
           { requestId: request.id, userId },
         );
 

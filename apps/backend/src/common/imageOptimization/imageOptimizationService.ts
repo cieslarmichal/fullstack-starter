@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 
+import { InputNotValidError } from '../errors/inputNotValidError.ts';
+
 export interface OptimizedImage {
   readonly buffer: Buffer;
   readonly mimeType: string;
@@ -20,18 +22,8 @@ export class ImageOptimizationService {
     const { maxWidth = 2048, maxHeight = 2048, quality = 85, format = 'webp' } = options;
 
     try {
-      const image = sharp(buffer);
-      const metadata = await image.metadata();
-
-      // Resize if needed
-      if (metadata.width && metadata.height) {
-        if (metadata.width > maxWidth || metadata.height > maxHeight) {
-          image.resize(maxWidth, maxHeight, {
-            fit: 'inside',
-            withoutEnlargement: true,
-          });
-        }
-      }
+      // autoOrient applies the EXIF orientation, which is lost on output: without it phone photos end up rotated.
+      const image = sharp(buffer).autoOrient().resize(maxWidth, maxHeight, { fit: 'inside', withoutEnlargement: true });
 
       // Convert to specified format with compression
       let processedImage = image;
@@ -59,7 +51,7 @@ export class ImageOptimizationService {
         size: optimizedBuffer.length,
       };
     } catch (error) {
-      throw new Error(`Image optimization failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw new InputNotValidError({ reason: 'Invalid image', originalError: error });
     }
   }
 
@@ -71,7 +63,9 @@ export class ImageOptimizationService {
    */
   public async validateImage(buffer: Buffer, maxSizeBytes = 10 * 1024 * 1024): Promise<boolean> {
     if (buffer.length > maxSizeBytes) {
-      throw new Error(`Image size exceeds maximum allowed size of ${String(maxSizeBytes)} bytes`);
+      throw new InputNotValidError({
+        reason: `Image size exceeds maximum allowed size of ${String(maxSizeBytes)} bytes`,
+      });
     }
 
     try {
@@ -80,12 +74,12 @@ export class ImageOptimizationService {
 
       const allowedFormats = ['jpeg', 'jpg', 'png', 'webp'];
       if (!allowedFormats.includes(format.toLowerCase())) {
-        throw new Error(`Unsupported image format: ${format}`);
+        throw new InputNotValidError({ reason: `Unsupported image format: ${format}` });
       }
 
       return true;
     } catch (error) {
-      throw new Error(`Image validation failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw new InputNotValidError({ reason: 'Invalid image', originalError: error });
     }
   }
 

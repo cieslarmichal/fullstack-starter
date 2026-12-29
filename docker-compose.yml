@@ -3,7 +3,7 @@ services:
     image: localstack/localstack
     container_name: fullstack-starter-localstack
     ports:
-      - "4566:4566"
+      - '4566:4566'
     environment:
       SERVICES: s3
       AWS_DEFAULT_REGION: eu-central-1
@@ -14,8 +14,8 @@ services:
       DOCKER_HOST: unix:///var/run/docker.sock
       DATA_DIR: /tmp/localstack/data
     volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock"
-      - "./docker/localstack/create-bucket.sh:/etc/localstack/init/ready.d/create-bucket.sh"
+      - '/var/run/docker.sock:/var/run/docker.sock'
+      - './docker/localstack/create-bucket.sh:/etc/localstack/init/ready.d/create-bucket.sh'
 
   database-postgres:
     image: postgres:17

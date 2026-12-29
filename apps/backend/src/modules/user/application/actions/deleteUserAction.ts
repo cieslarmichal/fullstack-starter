@@ -4,14 +4,22 @@ import type { LoggerService } from '../../../../common/logger/loggerService.ts';
 import type { ExecutionContext } from '../../../../common/types/executionContext.ts';
 import type { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
 import type { UserRepository } from '../../domain/repositories/userRepository.ts';
+import type { UserSessionRepository } from '../../domain/repositories/userSessionRepository.ts';
 
 export class DeleteUserAction {
   private readonly userRepository: UserRepository;
+  private readonly userSessionRepository: UserSessionRepository;
   private readonly loggerService: LoggerService;
   private readonly databaseClient: DatabaseClient;
 
-  public constructor(userRepository: UserRepository, loggerService: LoggerService, databaseClient: DatabaseClient) {
+  public constructor(
+    userRepository: UserRepository,
+    userSessionRepository: UserSessionRepository,
+    loggerService: LoggerService,
+    databaseClient: DatabaseClient,
+  ) {
     this.userRepository = userRepository;
+    this.userSessionRepository = userSessionRepository;
     this.loggerService = loggerService;
     this.databaseClient = databaseClient;
   }
@@ -49,6 +57,7 @@ export class DeleteUserAction {
         },
         tx,
       );
+      await this.userSessionRepository.revokeAllForUser(id, undefined, tx);
     });
 
     this.loggerService.info({

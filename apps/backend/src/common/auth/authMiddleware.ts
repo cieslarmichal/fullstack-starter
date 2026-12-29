@@ -10,10 +10,7 @@ import type { TokenService } from './tokenService.ts';
 export type AuthMiddleware = (request: FastifyRequest, _reply: FastifyReply) => Promise<void>;
 
 export interface UserAccountStatusReader {
-  getAccountStatus(userId: string): Promise<{
-    exists: boolean;
-    isDeleted: boolean;
-  }>;
+  getAccountStatus(userId: string): Promise<{ readonly isDeleted: boolean; readonly role: UserRole } | null>;
 }
 
 export function createAuthenticationMiddleware(
@@ -41,7 +38,7 @@ export function createAuthenticationMiddleware(
 
     const accountStatus = await userRepository.getAccountStatus(tokenPayload.userId);
 
-    if (!accountStatus.exists) {
+    if (!accountStatus) {
       throw new AccountDisabledError({
         reason: 'Account does not exist',
         userId: tokenPayload.userId,
@@ -58,7 +55,8 @@ export function createAuthenticationMiddleware(
     request.user = {
       userId: tokenPayload.userId,
       email: tokenPayload.email,
-      role: tokenPayload.role,
+      // Taken from the database, not from the token, so that a role change takes effect immediately.
+      role: accountStatus.role,
     };
   };
 }

@@ -6,7 +6,6 @@ import { securityEvents } from '../../../../common/logger/securityEvents.ts';
 import type { ExecutionContext } from '../../../../common/types/executionContext.ts';
 import type { Config } from '../../../../core/config.ts';
 import type { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
-import { withSerializationRetry } from '../../../../infrastructure/database/serializationRetry.ts';
 import type { UserRepository } from '../../domain/repositories/userRepository.ts';
 import type { UserSessionRepository } from '../../domain/repositories/userSessionRepository.ts';
 import type { UserSession } from '../../domain/types/userSession.ts';
@@ -70,58 +69,51 @@ export class RefreshTokenAction {
 
     const startTime = Date.now();
 
-    const resolution = await withSerializationRetry(() =>
-      this.databaseClient.db.transaction(
-        async (tx): Promise<SessionResolution> => {
-          const session = await this.userSessionRepository.findById(tokenPayload.sessionId, tx);
+    const resolution = await this.databaseClient.transaction(async (tx): Promise<SessionResolution> => {
+      const session = await this.userSessionRepository.findById(tokenPayload.sessionId, tx);
 
-          if (!session || session.status !== 'active' || session.userId !== user.id) {
-            throw new UnauthorizedAccessError({ reason: 'Session not active' });
-          }
+      if (!session || session.status !== 'active' || session.userId !== user.id) {
+        throw new UnauthorizedAccessError({ reason: 'Session not active' });
+      }
 
-          const now = new Date();
+      const now = new Date();
 
-          if (tokenPayload.generation === session.generation) {
-            const isRotationDue =
-              now.getTime() - session.lastRotatedAt.getTime() >= this.config.token.refresh.rotationIntervalMs;
+      if (tokenPayload.generation === session.generation) {
+        const isRotationDue =
+          now.getTime() - session.lastRotatedAt.getTime() >= this.config.token.refresh.rotationIntervalMs;
 
-            if (!isRotationDue) {
-              return { outcome: 'current', session };
-            }
+        if (!isRotationDue) {
+          return { outcome: 'current', session };
+        }
 
-            const rotatedSession = await this.userSessionRepository.rotate(
-              {
-                sessionId: session.id,
-                generation: session.generation + 1,
-                rotatedAt: now,
-                prevUsableUntil: new Date(now.getTime() + this.config.token.refresh.graceMs),
-              },
-              tx,
-            );
+        const rotatedSession = await this.userSessionRepository.rotate(
+          {
+            sessionId: session.id,
+            generation: session.generation + 1,
+            rotatedAt: now,
+            prevUsableUntil: new Date(now.getTime() + this.config.token.refresh.graceMs),
+          },
+          tx,
+        );
 
-            return { outcome: 'rotated', session: rotatedSession };
-          }
+        return { outcome: 'rotated', session: rotatedSession };
+      }
 
-          // A concurrent request (e.g. page reload) has just rotated the session.
-          // Answer with the current token, it is identical to the one the other request received.
-          const isPreviousWithinGrace =
-            tokenPayload.generation === session.generation - 1 &&
-            session.prevUsableUntil !== null &&
-            now.getTime() <= session.prevUsableUntil.getTime();
+      // A concurrent request (e.g. page reload) has just rotated the session.
+      // Answer with the current token, it is identical to the one the other request received.
+      const isPreviousWithinGrace =
+        tokenPayload.generation === session.generation - 1 &&
+        session.prevUsableUntil !== null &&
+        now.getTime() <= session.prevUsableUntil.getTime();
 
-          if (isPreviousWithinGrace) {
-            return { outcome: 'current', session };
-          }
+      if (isPreviousWithinGrace) {
+        return { outcome: 'current', session };
+      }
 
-          await this.userSessionRepository.revoke(session.id, tx);
+      await this.userSessionRepository.revoke(session.id, tx);
 
-          return { outcome: 'reuseDetected' };
-        },
-        {
-          isolationLevel: 'serializable',
-        },
-      ),
-    );
+      return { outcome: 'reuseDetected' };
+    });
 
     if (resolution.outcome === 'reuseDetected') {
       // An already rotated refresh token was presented again, so it was probably stolen.

@@ -1,5 +1,5 @@
 {
-  "id": "fee36ac1-88aa-4584-a2a8-bfaf12d4c14f",
+  "id": "ea1e595e-22a7-4d61-8503-78964e2bede8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -34,19 +34,19 @@
         },
         "expires_at": {
           "name": "expires_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
         "used_at": {
           "name": "used_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
@@ -162,27 +162,22 @@
           "primaryKey": false,
           "notNull": true
         },
-        "current_refresh_hash": {
-          "name": "current_refresh_hash",
-          "type": "text",
+        "generation": {
+          "name": "generation",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true
-        },
-        "prev_refresh_hash": {
-          "name": "prev_refresh_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         },
         "prev_usable_until": {
           "name": "prev_usable_until",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
         "last_rotated_at": {
           "name": "last_rotated_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
@@ -196,14 +191,14 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
@@ -242,15 +237,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "user_sessions_current_refresh_hash_unique": {
-          "name": "user_sessions_current_refresh_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "current_refresh_hash"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -300,7 +287,7 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"

@@ -1,20 +1,14 @@
-import { useContext, useEffect } from 'react';
-import { AuthContext } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
+
+import { logoutUser } from '../api/queries/logout';
 
 export default function LogoutPage() {
   const navigate = useNavigate();
 
-  const { clearUserData } = useContext(AuthContext);
-
   useEffect(() => {
-    const handleLogout = async () => {
-      await clearUserData();
-      navigate('/');
-    };
-
-    handleLogout();
-  }, [clearUserData, navigate]);
+    void logoutUser().then(() => navigate('/', { replace: true }));
+  }, [navigate]);
 
   return <div>Logging out...</div>;
 }

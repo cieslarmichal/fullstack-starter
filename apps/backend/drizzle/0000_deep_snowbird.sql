@@ -3,23 +3,21 @@ CREATE TABLE "one_time_tokens" (
 	"user_id" uuid NOT NULL,
 	"token_hash" text NOT NULL,
 	"purpose" varchar(32) NOT NULL,
-	"expires_at" timestamp NOT NULL,
-	"used_at" timestamp,
-	"created_at" timestamp DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"used_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "one_time_tokens_token_hash_unique" UNIQUE("token_hash")
 );
 --> statement-breakpoint
 CREATE TABLE "user_sessions" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"user_id" uuid NOT NULL,
-	"current_refresh_hash" text NOT NULL,
-	"prev_refresh_hash" text,
-	"prev_usable_until" timestamp,
-	"last_rotated_at" timestamp DEFAULT now() NOT NULL,
+	"generation" integer DEFAULT 0 NOT NULL,
+	"prev_usable_until" timestamp with time zone,
+	"last_rotated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"status" varchar(16) DEFAULT 'active' NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "user_sessions_current_refresh_hash_unique" UNIQUE("current_refresh_hash")
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
@@ -29,7 +27,7 @@ CREATE TABLE "users" (
 	"role" varchar(10) DEFAULT 'user' NOT NULL,
 	"is_email_verified" boolean DEFAULT false NOT NULL,
 	"is_deleted" boolean DEFAULT false NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint

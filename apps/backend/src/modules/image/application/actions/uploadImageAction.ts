@@ -9,9 +9,8 @@ import type { ExecutionContext } from '../../../../common/types/executionContext
 import type { Config } from '../../../../core/config.ts';
 
 export interface UploadImageActionPayload {
-  readonly data: Readable;
+  readonly data: Buffer;
   readonly contentType: string;
-  readonly fileSize: number;
 }
 
 export interface UploadImageActionResult {
@@ -40,7 +39,7 @@ export class UploadImageAction {
     payload: UploadImageActionPayload,
     executionContext: ExecutionContext,
   ): Promise<UploadImageActionResult> {
-    const { data, fileSize, contentType } = payload;
+    const { data, contentType } = payload;
     const { requestId, userId } = executionContext;
 
     const { maxFileSizeBytes, allowedContentTypes } = this.config.image;
@@ -58,20 +57,6 @@ export class UploadImageAction {
       });
     }
 
-    if (fileSize > maxFileSizeBytes) {
-      this.loggerService.warn({
-        message: 'Image file size exceeds maximum allowed',
-        requestId,
-        userId,
-        fileSize,
-        maxFileSize: maxFileSizeBytes,
-      });
-
-      throw new InputNotValidError({
-        reason: `File size ${String(fileSize)} bytes exceeds maximum allowed size of ${String(maxFileSizeBytes)} bytes`,
-      });
-    }
-
     const { bucketName } = this.config.aws;
 
     this.loggerService.debug({
@@ -80,18 +65,12 @@ export class UploadImageAction {
       bucketName,
       userId,
       contentType,
-      originalFileSize: fileSize,
+      originalFileSize: data.length,
     });
 
-    const chunks: Buffer[] = [];
-    for await (const chunk of data) {
-      chunks.push(Buffer.from(chunk as Buffer));
-    }
-    const originalBuffer = Buffer.concat(chunks);
+    await this.imageOptimizationService.validateImage(data, maxFileSizeBytes);
 
-    await this.imageOptimizationService.validateImage(originalBuffer, maxFileSizeBytes);
-
-    const optimizedImage = await this.imageOptimizationService.optimizeImage(originalBuffer, {
+    const optimizedImage = await this.imageOptimizationService.optimizeImage(data, {
       maxWidth: 2048,
       maxHeight: 2048,
       quality: 85,
@@ -106,7 +85,7 @@ export class UploadImageAction {
       requestId,
       imageId,
       userId,
-      originalFileSize: fileSize,
+      originalFileSize: data.length,
       optimizedFileSize: optimizedImage.size,
     });
 

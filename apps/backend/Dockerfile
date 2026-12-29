@@ -1,41 +1,31 @@
 FROM node:26.13.0-alpine AS base
 
-RUN apk update && apk add --no-cache libc6-compat
-
 WORKDIR /app
 
 FROM base AS pruner
 
 COPY package*.json turbo.json tsconfig.json ./
 COPY apps/ ./apps
+COPY packages/ ./packages
+COPY tools/ ./tools
 
-RUN npx turbo prune --scope="@apps/backend" --docker
+RUN npx --yes "turbo@$(node -p "require('./package.json').devDependencies.turbo")" prune @apps/backend --docker
 
-FROM base AS installer
-
-COPY --from=pruner /app/out/json/ .
-COPY --from=pruner /app/out/package-lock.json ./package-lock.json
-COPY tsconfig.json ./
-
-RUN npm ci
-
-COPY --from=pruner /app/out/full/ .
-
-RUN npm run build --filter="@apps/backend"
-
+# There is no build step: Node runs the TypeScript sources directly, types are checked in CI.
 FROM base AS runner
 
 ENV NODE_ENV=production
 ENV NODE_CONFIG_DIR=/app/apps/backend/config
 
-COPY package*.json ./
-COPY --from=installer /app/apps/backend/dist ./apps/backend
-COPY --from=installer /app/apps/backend/config ./apps/backend/config
-COPY --from=installer /app/apps/backend/emails ./apps/backend/emails
-COPY --from=installer /app/apps/backend/package.json ./apps/backend/package.json
+COPY --from=pruner /app/out/json/ .
 
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY --from=pruner /app/out/full/packages ./packages
+COPY --from=pruner /app/out/full/apps/backend/src ./apps/backend/src
+COPY --from=pruner /app/out/full/apps/backend/config ./apps/backend/config
+COPY --from=pruner /app/out/full/apps/backend/emails ./apps/backend/emails
 
 USER node
 
-CMD ["node", "apps/backend/src/index.js"]
+CMD ["node", "apps/backend/src/index.ts"]

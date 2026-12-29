@@ -1,15 +1,13 @@
-import { useRouteError, isRouteErrorResponse, Link } from 'react-router-dom';
+import { useRouteError, isRouteErrorResponse, Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 
 export default function ErrorPage() {
   const error = useRouteError();
 
-  const title = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`
-    : 'Something went wrong';
+  const title = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : 'Something went wrong';
 
   const message = isRouteErrorResponse(error)
-    ? error.data
+    ? String(error.data)
     : error instanceof Error
       ? error.message
       : 'An unexpected error occurred.';

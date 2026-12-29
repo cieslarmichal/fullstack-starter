@@ -1,33 +1,49 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": ["tsconfig.json", "eslint.base.mjs"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "cache": false
+      "dependsOn": ["^build"]
     },
     "build:dev": {
-      "dependsOn": [],
-      "cache": false
+      "dependsOn": ["^build:dev"]
+    },
+    "@apps/frontend#build": {
+      "dependsOn": ["^build"],
+      "env": ["VITE_*"],
+      "outputs": ["dist/**"]
+    },
+    "@apps/frontend#build:dev": {
+      "dependsOn": ["^build:dev"],
+      "env": ["VITE_*"],
+      "outputs": ["dist/**"]
     },
     "lint": {
-      "dependsOn": [],
-      "cache": false
+      "dependsOn": ["^lint"]
     },
     "lint:fix": {
-      "dependsOn": [],
-      "cache": false
-    },
-    "test": {
-      "dependsOn": [],
       "cache": false
     },
     "test:ci": {
-      "dependsOn": [],
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
     },
     "dev": {
-      "dependsOn": [],
-      "cache": false
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "ACCESS_TOKEN_SECRET",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "COOKIE_SECRET",
+        "DATABASE_URL",
+        "FRONTEND_URL",
+        "LOG_LEVEL",
+        "REFRESH_TOKEN_SECRET",
+        "RESEND_API_KEY",
+        "RESEND_FROM_EMAIL",
+        "VITE_*"
+      ]
     }
   }
 }

@@ -1,6 +1,24 @@
 import { Type, type FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import {
+  adminUsersQuerySchema,
+  adminUsersResponseSchema,
+  changePasswordByTokenRequestSchema,
+  changePasswordRequestSchema,
+  loginRequestSchema,
+  loginResponseSchema,
+  refreshTokenResponseSchema,
+  registerRequestSchema,
+  resendVerificationRequestSchema,
+  sendResetPasswordEmailRequestSchema,
+  userSchema,
+  validateOneTimeTokenRequestSchema,
+  validateOneTimeTokenResponseSchema,
+  verifyEmailRequestSchema,
+  type UserDto,
+} from '@packages/contracts';
 
 import { adminAuthorizationMiddleware, createAuthenticationMiddleware } from '../../../common/auth/authMiddleware.ts';
+import { createRefreshTokenCookie } from '../../../common/auth/refreshTokenCookie.ts';
 import type { TokenService } from '../../../common/auth/tokenService.ts';
 import { UnauthorizedAccessError } from '../../../common/errors/unathorizedAccessError.ts';
 import type { LoggerService } from '../../../common/logger/loggerService.ts';
@@ -27,24 +45,6 @@ import { OneTimeTokenRepositoryImpl } from '../infrastructure/repositories/oneTi
 import { UserRepositoryImpl } from '../infrastructure/repositories/userRepositoryImpl.ts';
 import { UserSessionRepositoryImpl } from '../infrastructure/repositories/userSessionRepositoryImpl.ts';
 
-import {
-  adminUsersQuerySchema,
-  adminUsersResponseSchema,
-  changePasswordByTokenRequestSchema,
-  loginRequestSchema,
-  loginResponseSchema,
-  refreshTokenResponseSchema,
-  registerRequestSchema,
-  resendVerificationRequestSchema,
-  sendResetPasswordEmailRequestSchema,
-  userSchema,
-  validateOneTimeTokenRequestSchema,
-  validateOneTimeTokenResponseSchema,
-  verifyEmailRequestSchema,
-  type AdminUserDto,
-  type UserDto,
-} from './userSchemas.ts';
-
 export const userRoutes: FastifyPluginAsyncTypebox<{
   databaseClient: DatabaseClient;
   config: Config;
@@ -65,28 +65,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
     };
   };
 
-  const mapUserToAdminDto = (user: User): AdminUserDto => {
-    return {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      isEmailVerified: user.isEmailVerified,
-      isDeleted: user.isDeleted,
-      createdAt: user.createdAt.toISOString(),
-    };
-  };
-
-  const refreshTokenCookie = {
-    name: config.cookie.refreshToken.name,
-    config: {
-      httpOnly: true,
-      secure: true,
-      sameSite: config.cookie.refreshToken.sameSite,
-      path: '/',
-      maxAge: config.token.refresh.expiresIn,
-      ...(config.cookie.refreshToken.domain ? { domain: config.cookie.refreshToken.domain } : {}),
-    },
-  };
+  const refreshTokenCookie = createRefreshTokenCookie(config);
 
   const userRepository = new UserRepositoryImpl(databaseClient);
   const userSessionRepository = new UserSessionRepositoryImpl(databaseClient);
@@ -104,7 +83,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
   );
   const findUserAction = new FindUserAction(userRepository);
   const findUsersAction = new FindUsersAction(userRepository);
-  const deleteUserAction = new DeleteUserAction(userRepository, loggerService, databaseClient);
+  const deleteUserAction = new DeleteUserAction(userRepository, userSessionRepository, loggerService, databaseClient);
   const loginUserAction = new LoginUserAction(
     userRepository,
     loggerService,
@@ -148,6 +127,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
     loggerService,
     passwordService,
     userSessionRepository,
+    databaseClient,
   );
   const changePasswordByTokenAction = new ChangePasswordByTokenAction(
     userRepository,
@@ -237,7 +217,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
 
       request.securityEvent = { event: securityEvents.loginSucceeded, userId: result.userId, role: result.role };
 
-      reply.setCookie(refreshTokenCookie.name, result.refreshToken, refreshTokenCookie.config);
+      reply.setCookie(refreshTokenCookie.name, result.refreshToken, refreshTokenCookie.options);
 
       return reply.send({ accessToken: result.accessToken });
     },
@@ -257,10 +237,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
 
       await logoutUserAction.execute({ refreshToken });
 
-      reply.clearCookie(refreshTokenCookie.name, {
-        path: refreshTokenCookie.config.path,
-        ...('domain' in refreshTokenCookie.config ? { domain: refreshTokenCookie.config.domain } : {}),
-      });
+      reply.clearCookie(refreshTokenCookie.name, refreshTokenCookie.options);
 
       return reply.status(204).send(null);
     },
@@ -298,7 +275,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
         },
       );
 
-      reply.setCookie(refreshTokenCookie.name, result.refreshToken, refreshTokenCookie.config);
+      reply.setCookie(refreshTokenCookie.name, result.refreshToken, refreshTokenCookie.options);
       return reply.send({ accessToken: result.accessToken });
     },
   });
@@ -327,7 +304,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
         userId,
       });
 
-      reply.clearCookie(refreshTokenCookie.name, { path: refreshTokenCookie.config.path });
+      reply.clearCookie(refreshTokenCookie.name, refreshTokenCookie.options);
 
       return reply.status(204).send(null);
     },
@@ -338,10 +315,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
       rateLimit: config.rateLimit.passwordReset,
     },
     schema: {
-      body: Type.Object({
-        currentPassword: Type.String({ minLength: 8, maxLength: 64 }),
-        newPassword: Type.String({ minLength: 8, maxLength: 64 }),
-      }),
+      body: changePasswordRequestSchema,
       response: {
         204: Type.Null(),
       },
@@ -481,7 +455,7 @@ export const userRoutes: FastifyPluginAsyncTypebox<{
       const { users: foundUsers, total } = await findUsersAction.execute({ email, page, pageSize });
 
       return reply.send({
-        data: foundUsers.map(mapUserToAdminDto),
+        data: foundUsers.map(mapUserToResponse),
         metadata: { total },
       });
     },

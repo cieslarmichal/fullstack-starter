@@ -1,24 +1,22 @@
-import { useContext } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext.tsx';
+import { Navigate, Outlet, useLocation } from 'react-router';
 
-export default function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { userData, userDataInitialized } = useContext(AuthContext);
+import { useAuth } from './useAuth';
+
+export default function PrivateRoute() {
+  const { user, isLoading } = useAuth();
   const location = useLocation();
 
-  if (!userDataInitialized) {
+  if (isLoading) {
     return null;
   }
 
-  if (!userData) {
-    return (
-      <Navigate
-        to="/login"
-        state={{ from: location }}
-        replace
-      />
-    );
-  }
-
-  return <>{children}</>;
+  return user ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to="/login"
+      state={{ from: location }}
+      replace
+    />
+  );
 }

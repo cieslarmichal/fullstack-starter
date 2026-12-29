@@ -1,8 +1,10 @@
 import { and, count, eq, ilike, type SQL } from 'drizzle-orm';
 
+import { ResourceAlreadyExistsError } from '../../../../common/errors/resourceAlreadyExistsError.ts';
 import { IdService } from '../../../../common/id/idService.ts';
 import type { UserRole } from '../../../../common/types/userRole.ts';
 import type { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
+import { isPostgresError, postgresErrorCodes } from '../../../../infrastructure/database/postgresError.ts';
 import { users } from '../../../../infrastructure/database/schema.ts';
 import type { Transaction } from '../../../../infrastructure/database/transaction.ts';
 import type {
@@ -32,7 +34,18 @@ export class UserRepositoryImpl implements UserRepository {
         password: data.password,
         isEmailVerified: data.isEmailVerified ?? false,
       })
-      .returning();
+      .returning()
+      .catch((error: unknown) => {
+        if (isPostgresError(error, postgresErrorCodes.uniqueViolation)) {
+          throw new ResourceAlreadyExistsError({
+            resource: 'User',
+            reason: 'User with this email already exists',
+            email: data.email,
+          });
+        }
+
+        throw error;
+      });
 
     if (!newUser) {
       throw new Error('Failed to create user');
@@ -113,18 +126,14 @@ export class UserRepositoryImpl implements UserRepository {
     await this.databaseClient.db.delete(users).where(eq(users.id, id));
   }
 
-  public async getAccountStatus(userId: string): Promise<AccountStatus> {
+  public async getAccountStatus(userId: string): Promise<AccountStatus | null> {
     const [record] = await this.databaseClient.db
-      .select({ isDeleted: users.isDeleted })
+      .select({ isDeleted: users.isDeleted, role: users.role })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
 
-    if (!record) {
-      return { exists: false, isDeleted: false };
-    }
-
-    return { exists: true, isDeleted: record.isDeleted };
+    return record ? { isDeleted: record.isDeleted, role: record.role as UserRole } : null;
   }
 
   private mapToUser(dbUser: typeof users.$inferSelect): User {

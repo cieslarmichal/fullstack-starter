@@ -20,11 +20,9 @@
       "sameSite": "none"
     }
   },
-  "frontendUrl": "http://localhost:5173",
   "hashSaltRounds": 12,
   "logLevel": "debug",
   "resend": {
-    "fromEmail": "Fullstack Starter <noreply@example.com>",
     "emails": {
       "verifyAccount": {
         "templateFile": "verifyAccount.html",

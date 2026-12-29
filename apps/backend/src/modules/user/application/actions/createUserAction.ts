@@ -100,7 +100,7 @@ export class CreateUserAction {
         data: { verificationLink },
       };
 
-      await this.emailQueueService.queueEmail(createdUser.email, emailTemplate);
+      await this.emailQueueService.queueEmail(createdUser.email, emailTemplate, tx);
 
       return createdUser;
     });

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-
-@plugin 'tailwindcss-animate';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
 
 * {
   box-sizing: border-box;
@@ -8,7 +8,7 @@
 
 body {
   font-family:
-    'Inter',
+    'Inter Variable',
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',

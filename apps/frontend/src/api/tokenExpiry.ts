@@ -1,4 +1,4 @@
-// Reads the `exp` claim (in ms) from a JWT without verifying it - only used for scheduling refreshes.
+// Reads the `exp` claim (in ms) from a JWT without verifying it - only used to refresh it before it expires.
 export const getTokenExpiryMs = (token: string): number | null => {
   const [, payload] = token.split('.');
 

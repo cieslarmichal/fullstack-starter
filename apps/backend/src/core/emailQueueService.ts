@@ -1,9 +1,12 @@
-import { PgBoss } from 'pg-boss';
+import { sql } from 'drizzle-orm';
+import { fromDrizzle, PgBoss } from 'pg-boss';
 
 import type { EmailService } from '../common/emailService/emailService.ts';
 import type { EmailTemplate, EmailTemplateDataMap, EmailTemplateName } from '../common/emailService/emailTemplate.ts';
 import { ExternalServiceError } from '../common/errors/externalServiceError.ts';
 import type { LoggerService } from '../common/logger/loggerService.ts';
+import type { Transaction } from '../infrastructure/database/transaction.ts';
+
 import type { Config } from './config.ts';
 
 export interface QueueEmailPayload {
@@ -54,7 +57,8 @@ export class EmailQueueService {
     });
   }
 
-  public async queueEmail(recipient: string, template: EmailTemplate): Promise<void> {
+  // With `tx` the job is written in the caller's transaction: it exists only if that transaction commits.
+  public async queueEmail(recipient: string, template: EmailTemplate, tx?: Transaction): Promise<void> {
     const jobId = await this.boss.send(
       this.emailQueueName,
       {
@@ -66,6 +70,7 @@ export class EmailQueueService {
         retryLimit: 5,
         retryDelay: 2,
         retryBackoff: true,
+        ...(tx ? { db: fromDrizzle(tx, sql) } : {}),
       },
     );
 
@@ -168,7 +173,7 @@ export class EmailQueueService {
   public async stop(): Promise<void> {
     this.loggerService.debug({ message: 'Stopping email queue service' });
 
-    await this.boss.stop({ graceful: true, timeout: 30000 });
+    await this.boss.stop({ graceful: true, timeout: 10000 });
 
     this.loggerService.debug({ message: 'Email queue service stopped' });
   }

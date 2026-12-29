@@ -5,6 +5,9 @@ primary_region = 'fra'
   dockerfile = './Dockerfile'
   build-target = 'static'
 
+  [build.args]
+    VITE_BACKEND_URL = 'https://api.fullstack-starter.com'
+
 [deploy]
   strategy = 'rolling'
 

@@ -1,30 +1,13 @@
+import type { AdminUsersQuery, AdminUsersResponse } from '@packages/contracts';
+
 import { apiRequest } from '../apiRequest';
-import type { User } from '../types/user';
 
-export interface AdminUsersParams {
-  page?: number;
-  pageSize?: number;
-  email?: string;
-}
+export const getAdminUsers = ({ page, pageSize, email }: AdminUsersQuery): Promise<AdminUsersResponse> => {
+  const params = new URLSearchParams();
 
-export interface AdminUsersResponse {
-  data: User[];
-  metadata: {
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-}
+  if (page !== undefined) params.set('page', String(page));
+  if (pageSize !== undefined) params.set('pageSize', String(pageSize));
+  if (email) params.set('email', email);
 
-export const getAdminUsers = async (params: AdminUsersParams = {}): Promise<AdminUsersResponse> => {
-  const searchParams = new URLSearchParams();
-
-  if (params.page !== undefined) searchParams.set('page', String(params.page));
-  if (params.pageSize !== undefined) searchParams.set('pageSize', String(params.pageSize));
-  if (params.email) searchParams.set('email', params.email);
-
-  return apiRequest<AdminUsersResponse>('/admin/users', {
-    method: 'GET',
-    params: searchParams,
-  });
+  return apiRequest('/admin/users', { method: 'GET', params });
 };

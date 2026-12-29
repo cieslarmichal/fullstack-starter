@@ -1,36 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { errorReasons } from '@packages/contracts/errorReasons';
+import { useQuery } from '@tanstack/react-query';
+import { EyeIcon, EyeOffIcon, InfoIcon, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { EyeIcon, EyeOffIcon, InfoIcon, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
 import { Input } from '@/components/ui/Input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
-import ErrorStep from '../components/ErrorStep';
+import { newPasswordSchema } from '@/lib/authSchemas';
+import { ApiError } from '../api/ApiError';
 import { changePasswordByToken } from '../api/queries/changePasswordByToken';
 import { validateOneTimeToken } from '../api/queries/validateOneTimeToken';
-import { ApiError } from '../api/ApiError';
+import ErrorStep from '../components/ErrorStep';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';
 
 const formSchema = z
   .object({
-    password: z
-      .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(64)
-      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-      .regex(/\d/, 'Password must contain at least one digit')
-      .regex(/[!@#$%^&*(),.?":{}|<>]/, 'Password must contain at least one special character'),
+    password: newPasswordSchema,
     passwordConfirmation: z.string(),
   })
   .refine((data) => data.password === data.passwordConfirmation, {
-    message: 'Passwords must match',
+    error: 'Passwords must match',
     path: ['passwordConfirmation'],
   });
 
@@ -39,12 +35,17 @@ type FormValues = z.infer<typeof formSchema>;
 export default function NewPasswordPage() {
   useSEO({ title: `Set New Password - ${site.name}`, noindex: true });
 
-  const queryParams = new URLSearchParams(window.location.search);
-  const token = queryParams.get('token');
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') ?? '';
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
-  const [isCheckingToken, setIsCheckingToken] = useState(true);
-  const [isTokenValid, setIsTokenValid] = useState(false);
+
+  const { data, isLoading: isCheckingToken } = useQuery({
+    queryKey: ['validateOneTimeToken', token],
+    queryFn: () => validateOneTimeToken({ token, purpose: 'reset-password' }),
+    enabled: token !== '',
+  });
+  const isTokenValid = data?.valid ?? false;
 
   const navigate = useNavigate();
 
@@ -57,53 +58,16 @@ export default function NewPasswordPage() {
     },
   });
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkToken = async () => {
-      if (!token) {
-        if (!isMounted) return;
-        setIsTokenValid(false);
-        setIsCheckingToken(false);
-        return;
-      }
-
-      try {
-        const res = await validateOneTimeToken({ token, purpose: 'reset-password' });
-        if (!isMounted) return;
-        setIsTokenValid(res.valid);
-      } catch {
-        if (!isMounted) return;
-        setIsTokenValid(false);
-      } finally {
-        if (isMounted) {
-          setIsCheckingToken(false);
-        }
-      }
-    };
-
-    checkToken();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [token]);
-
   async function onSubmit(values: FormValues) {
     try {
-      await changePasswordByToken({
-        token: token || '',
-        password: values.password,
-      });
+      await changePasswordByToken({ token, newPassword: values.password });
 
       toast.success('Password has been changed.');
-      navigate('/login');
+      await navigate('/login');
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.isErrorType('InputNotValidError')) {
-          const reason = error.getContextValue<string>('reason');
-
-          if (reason === 'Reset password token is invalid or has been used') {
+          if (error.getContextValue('reason') === errorReasons.resetTokenInvalid) {
             form.setError('root', {
               message:
                 'The password reset link is invalid, has expired, or has already been used. Please request a new reset link.',

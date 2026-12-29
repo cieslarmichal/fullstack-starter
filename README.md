@@ -10,7 +10,7 @@ High-performance Node.js server with TypeScript strict mode, TypeBox schemas for
 
 ### 💻 Frontend with React
 
-React 19 with TypeScript, Tailwind CSS v4, React Router v7, and Radix UI component library. React Hook Form + Zod v4 for type-safe forms. Includes private/public/admin route guards, profile management, and toast notifications via Sonner.
+React 19 with TypeScript, Tailwind CSS v4, React Router v8, TanStack Query, and Radix UI component library. React Hook Form + Zod v4 for type-safe forms. Includes private/public/admin route guards, profile management, and toast notifications via Sonner.
 
 ### 🗄️ PostgreSQL & Drizzle ORM
 
@@ -37,13 +37,13 @@ Integration tests with Vitest running against a real PostgreSQL database — no 
 - **Docker Setup**: Multi-stage Dockerfiles for optimized production builds
 - **CI/CD**: GitHub Actions pipeline — build, lint, test, deploy
 - **Deployment**: Fly.io configuration for both frontend and backend
-- **Security**: CORS, Helmet security headers, rate limiting per route
+- **Security**: CORS, security headers, rate limiting per route
 - **Logging**: Structured Pino logs with request IDs for tracing
 - **Error Handling**: Centralized error handling with typed custom error classes
 
 ### 📦 Monorepo Architecture
 
-Turborepo with npm workspaces. Packages: `apps/backend`, `apps/frontend`, `tools/seeder`. Shared TypeScript configuration and centralized dependency management.
+Turborepo with npm workspaces. Packages: `apps/backend`, `apps/frontend`, `packages/contracts` (API schemas and types shared by both), `tools/seeder`. Shared TypeScript configuration and centralized dependency management.
 
 ## Getting Started
 
@@ -75,18 +75,10 @@ Turborepo with npm workspaces. Packages: `apps/backend`, `apps/frontend`, `tools
    npm run db:migrate
    ```
 
-4. Start backend (in a new terminal):
+4. Start backend and frontend:
 
    ```bash
-   cd apps/backend
    export RESEND_API_KEY=<your-resend-key>
-   npm run dev
-   ```
-
-5. Start frontend (in a new terminal):
-
-   ```bash
-   cd apps/frontend
    npm run dev
    ```
 
@@ -96,29 +88,33 @@ Backend configuration is layered — JSON files in `apps/backend/config/` provid
 
 `development.json` already covers the database, cookies, tokens and LocalStack S3, so local development only needs `RESEND_API_KEY` exported in the shell. Variables recognised in every environment:
 
-| Variable                                        | Purpose                                       |
-| ----------------------------------------------- | --------------------------------------------- |
-| `DATABASE_URL`                                   | PostgreSQL connection string                  |
-| `RESEND_API_KEY`                                 | Transactional email                           |
-| `COOKIE_SECRET`                                  | Refresh-token cookie signing                  |
-| `ACCESS_TOKEN_SECRET` / `REFRESH_TOKEN_SECRET`   | JWT signing — `openssl rand -hex 32`          |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`    | S3 storage (`test`/`test` for LocalStack)     |
-| `LOG_LEVEL`                                      | `trace` … `fatal`                             |
-| `VITE_BACKEND_URL`                               | Frontend → backend URL (build-time)           |
+| Variable                                       | Purpose                                   |
+| ---------------------------------------------- | ----------------------------------------- |
+| `DATABASE_URL`                                 | PostgreSQL connection string              |
+| `RESEND_API_KEY`                               | Transactional email                       |
+| `COOKIE_SECRET`                                | Refresh-token cookie signing              |
+| `ACCESS_TOKEN_SECRET` / `REFRESH_TOKEN_SECRET` | JWT signing — `openssl rand -hex 32`      |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`  | S3 storage (`test`/`test` for LocalStack) |
+| `FRONTEND_URL`                                 | Frontend origin: CORS and links in emails |
+| `RESEND_FROM_EMAIL`                            | Sender of transactional emails            |
+| `LOG_LEVEL`                                    | `trace` … `fatal`                         |
+| `VITE_BACKEND_URL`                             | Frontend → backend URL (build-time)       |
 
 The secrets committed in `development.json` and `test.json` are throwaway values for local use — staging and production must get real ones from the environment.
 
 ### Rebranding
 
-App name, initials, description, URL, contact email and author links live in a single object in `apps/frontend/src/config.ts`. Header, footer, page titles and meta tags all read from it, so renaming the app is one edit there plus the static tags in `apps/frontend/index.html`, `apps/frontend/public/robots.txt` and this README.
+App name, initials, description, URL, contact email and author links live in a single object in `apps/frontend/src/config.ts`. Header, footer, page titles and meta tags all read from it, so renaming the app is one edit there plus the URLs in `apps/backend/config/{production,staging}.json` and `VITE_BACKEND_URL` in `apps/frontend/fly.toml`, the static tags in `apps/frontend/index.html`, `apps/frontend/public/robots.txt` and this README.
 
 ### Useful commands
 
 ```bash
-npm run build        # Production build
+npm run dev          # Backend + frontend in watch mode
+npm run build        # Production build, requires VITE_BACKEND_URL
 npm run build:dev    # Build with type checking (run after every change)
 npm run lint         # Lint all packages
 npm run lint:fix     # Fix auto-fixable lint errors
+npm run format       # Format with Prettier
 npm run test         # Run full test suite
 ```
 
@@ -147,30 +143,36 @@ The application is configured for deployment on Fly.io. Ensure you have the [Fly
 ### Deploying to Fly.io
 
 1. Authenticate with Fly:
+
    ```bash
    flyctl auth login
    ```
 
 2. Launch frontend and backend apps:
+
    ```bash
    fly launch --name <your-app-name>-frontend -c ./apps/frontend/fly.toml
    fly launch --name <your-app-name>-backend  -c ./apps/backend/fly.toml
    ```
 
 3. Create a PostgreSQL instance:
+
    ```bash
    flyctl postgres create --name <your-app-name>-db --region <region>
    ```
 
 4. Set the database URL secret on the backend. TLS is controlled only by `sslmode` in the connection string (there is no `ssl` config option), so production URLs should end with `?sslmode=verify-full`:
+
    ```bash
    flyctl secrets set DATABASE_URL='<postgres-connection-string>?sslmode=verify-full' --app <your-app-name>-backend
    ```
 
 5. If your database provider uses a private CA (e.g. DigitalOcean managed Postgres), the server certificate can't be verified out of the box. Download the CA certificate from the provider's dashboard (DigitalOcean: database → Overview → Connection details → Download CA certificate) and store it as a base64-encoded secret:
+
    ```bash
    flyctl secrets set DB_CA_CERT="$(base64 < ca-certificate.crt)" --app <your-app-name>-backend
    ```
+
    `apps/backend/fly.toml` writes this secret to `/app/certs/db-ca.crt` on the machine (`[[files]]`) and sets `NODE_EXTRA_CA_CERTS` to that path, so Node trusts the CA. The secret must be set before deploying. If your provider uses a publicly trusted certificate, you can remove the `[[files]]` block and `NODE_EXTRA_CA_CERTS` from `fly.toml`.
 
    Locally, leave `sslmode` out of the URL; the local Postgres runs without TLS.

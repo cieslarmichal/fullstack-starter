@@ -11,7 +11,8 @@
     "secret": "COOKIE_SECRET"
   },
   "resend": {
-    "apiKey": "RESEND_API_KEY"
+    "apiKey": "RESEND_API_KEY",
+    "fromEmail": "RESEND_FROM_EMAIL"
   },
   "token": {
     "access": {
@@ -20,5 +21,6 @@
     "refresh": {
       "secret": "REFRESH_TOKEN_SECRET"
     }
-  }
+  },
+  "frontendUrl": "FRONTEND_URL"
 }

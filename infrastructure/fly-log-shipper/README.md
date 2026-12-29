@@ -3,6 +3,7 @@
 Forwards logs from the Fly.io backend app to Grafana Cloud Loki.
 
 Architecture:
+
 ```
 Fly.io NATS → Vector (fly-log-shipper) → Grafana Cloud Loki → Dashboards / Alerts
 ```
@@ -40,6 +41,7 @@ fly secrets set GRAFANA_LOKI_PASSWORD=<token-from-step-1>
 ```
 
 Notes:
+
 - `ACCESS_TOKEN` is generated via `fly tokens create readonly personal` — the token contains a space (`FlyV1 fm2_...`), wrap it in quotes.
 - We use `GRAFANA_LOKI_*` (not `LOKI_*`) — the fly-log-shipper image auto-generates its own sink when it sees `LOKI_URL`, which causes a conflict.
 
@@ -79,6 +81,7 @@ sum(rate({app="fullstack-starter-backend", level="error"}[5m]))
 ## Alert on errors
 
 In Grafana Cloud → **Alerting → Alert rules → New rule**:
+
 - Query: `sum(rate({app="fullstack-starter-backend", level="error"}[5m])) > 0`
 - Condition: IS ABOVE `0` for 2 minutes
 - Contact point: configure in **Alerting → Contact points** (email, Slack, webhook)

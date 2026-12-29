@@ -1,21 +1,13 @@
-import { useContext, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { User, Lock, Trash2, EyeIcon, EyeOffIcon, InfoIcon } from 'lucide-react';
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { errorReasons } from '@packages/contracts/errorReasons';
+import { User, Lock, Trash2, EyeIcon, EyeOffIcon, InfoIcon } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-
-import { AuthContext } from '../context/AuthContext';
-import { deleteUser } from '../api/queries/deleteUser';
-import { changePassword } from '../api/queries/changePassword';
-import { ApiError } from '../api/ApiError';
+import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
-import { Input } from '@/components/ui/Input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
 import {
   Dialog,
   DialogContent,
@@ -24,28 +16,31 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/Dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/Form';
+import { Input } from '@/components/ui/Input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
+import { newPasswordSchema } from '@/lib/authSchemas';
+import { ApiError } from '../api/ApiError';
+import { changePassword } from '../api/queries/changePassword';
+import { deleteUser } from '../api/queries/deleteUser';
+import { logoutUser } from '../api/queries/logout';
+import { useAuth } from '../auth/useAuth';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';
 
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required'),
-    newPassword: z
-      .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(64)
-      .regex(/[a-z]/, 'Must contain at least one lowercase letter')
-      .regex(/[A-Z]/, 'Must contain at least one uppercase letter')
-      .regex(/\d/, 'Must contain at least one digit')
-      .regex(/[!@#$%^&*(),.?":{}|<>]/, 'Must contain at least one special character'),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: 'Passwords must match',
+    error: 'Passwords must match',
     path: ['confirmPassword'],
   })
   .refine((data) => data.newPassword !== data.currentPassword, {
-    message: 'New password must be different from current password',
+    error: 'New password must be different from current password',
     path: ['newPassword'],
   });
 
@@ -54,7 +49,7 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 export default function MyProfilePage() {
   useSEO({ title: `My Profile - ${site.name}`, noindex: true });
 
-  const { userData, clearUserData } = useContext(AuthContext);
+  const { user: userData } = useAuth();
   const navigate = useNavigate();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -81,7 +76,7 @@ export default function MyProfilePage() {
       passwordForm.reset();
       toast.success('Password changed successfully');
     } catch (error) {
-      if (error instanceof ApiError && error.isErrorType('UnauthorizedAccessError')) {
+      if (error instanceof ApiError && error.getContextValue('reason') === errorReasons.currentPasswordIncorrect) {
         passwordForm.setError('currentPassword', {
           message: 'Current password is incorrect',
         });
@@ -95,9 +90,10 @@ export default function MyProfilePage() {
     try {
       setIsDeleting(true);
       await deleteUser();
-      await clearUserData();
       toast.success('Account deleted successfully');
-      navigate('/');
+      // Leave the page first, otherwise PrivateRoute would redirect to the login page.
+      await navigate('/');
+      await logoutUser();
     } catch {
       toast.error('An error occurred while deleting your account');
     } finally {
@@ -235,7 +231,11 @@ export default function MyProfilePage() {
                               className="absolute inset-y-0 right-0 h-full px-3 text-gray-400 hover:text-gray-600 hover:bg-transparent"
                               tabIndex={-1}
                             >
-                              {showCurrentPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                              {showCurrentPassword ? (
+                                <EyeOffIcon className="h-4 w-4" />
+                              ) : (
+                                <EyeIcon className="h-4 w-4" />
+                              )}
                             </Button>
                           </div>
                           <FormMessage />
@@ -347,82 +347,84 @@ export default function MyProfilePage() {
           </TabsContent>
 
           {/* Manage Account Tab */}
-          {userData.role !== 'admin' && <TabsContent value="danger">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-red-100 rounded-lg">
-                    <Trash2 className="w-5 h-5 text-red-600" />
+          {userData.role !== 'admin' && (
+            <TabsContent value="danger">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-red-100 rounded-lg">
+                      <Trash2 className="w-5 h-5 text-red-600" />
+                    </div>
+                    <div>
+                      <CardTitle>Delete Account</CardTitle>
+                      <CardDescription>Permanently delete your account and all associated data</CardDescription>
+                    </div>
                   </div>
-                  <div>
-                    <CardTitle>Delete Account</CardTitle>
-                    <CardDescription>Permanently delete your account and all associated data</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                    <p className="text-sm font-medium text-red-800 mb-2">Deleting your account will:</p>
-                    <ul className="text-sm text-red-700 list-disc list-inside space-y-1">
-                      <li>Permanently remove all your data</li>
-                      <li>Revoke access to the platform</li>
-                      <li>Cannot be undone</li>
-                    </ul>
-                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+                      <p className="text-sm font-medium text-red-800 mb-2">Deleting your account will:</p>
+                      <ul className="text-sm text-red-700 list-disc list-inside space-y-1">
+                        <li>Permanently remove all your data</li>
+                        <li>Revoke access to the platform</li>
+                        <li>Cannot be undone</li>
+                      </ul>
+                    </div>
 
-                  <Dialog
-                    open={showDeleteDialog}
-                    onOpenChange={setShowDeleteDialog}
-                  >
-                    <DialogTrigger asChild>
-                      <Button
-                        variant="destructive"
-                        className="w-full h-11"
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Delete my account
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent
-                      className="sm:max-w-lg"
-                      onOpenAutoFocus={(e) => e.preventDefault()}
+                    <Dialog
+                      open={showDeleteDialog}
+                      onOpenChange={setShowDeleteDialog}
                     >
-                      <DialogHeader>
-                        <DialogTitle>Confirm account deletion</DialogTitle>
-                        <DialogDescription>
-                          Are you sure you want to delete your account? This action is irreversible and will permanently
-                          remove all your data.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-4 my-2">
-                        <p className="text-sm font-medium text-red-800">This action cannot be undone!</p>
-                        <p className="text-sm text-red-700 mt-1">All your data will be permanently deleted.</p>
-                      </div>
-                      <div className="flex gap-3 pt-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => setShowDeleteDialog(false)}
-                          className="flex-1"
-                          disabled={isDeleting}
-                        >
-                          Cancel
-                        </Button>
+                      <DialogTrigger asChild>
                         <Button
                           variant="destructive"
-                          onClick={onDeleteAccount}
-                          className="flex-1"
-                          disabled={isDeleting}
+                          className="w-full h-11"
                         >
-                          {isDeleting ? 'Deleting...' : 'Delete account'}
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete my account
                         </Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>}
+                      </DialogTrigger>
+                      <DialogContent
+                        className="sm:max-w-lg"
+                        onOpenAutoFocus={(e) => e.preventDefault()}
+                      >
+                        <DialogHeader>
+                          <DialogTitle>Confirm account deletion</DialogTitle>
+                          <DialogDescription>
+                            Are you sure you want to delete your account? This action is irreversible and will
+                            permanently remove all your data.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-4 my-2">
+                          <p className="text-sm font-medium text-red-800">This action cannot be undone!</p>
+                          <p className="text-sm text-red-700 mt-1">All your data will be permanently deleted.</p>
+                        </div>
+                        <div className="flex gap-3 pt-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => setShowDeleteDialog(false)}
+                            className="flex-1"
+                            disabled={isDeleting}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            onClick={onDeleteAccount}
+                            className="flex-1"
+                            disabled={isDeleting}
+                          >
+                            {isDeleting ? 'Deleting...' : 'Delete account'}
+                          </Button>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </div>

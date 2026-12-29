@@ -1,5 +1,5 @@
-import { useNavigate } from 'react-router-dom';
 import { Users } from 'lucide-react';
+import { Link } from 'react-router';
 import { site } from '../config';
 import { useSEO } from '../hooks/useSEO';
 
@@ -24,8 +24,6 @@ const tiles: Tile[] = [
 export default function AdminDashboardPage() {
   useSEO({ title: `Admin - ${site.name}`, noindex: true });
 
-  const navigate = useNavigate();
-
   return (
     <div className="min-h-[calc(100vh-72px)] bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -35,9 +33,9 @@ export default function AdminDashboardPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {tiles.map((tile) => (
-            <button
+            <Link
               key={tile.href}
-              onClick={() => navigate(tile.href)}
+              to={tile.href}
               className="group text-left bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300 transition-all duration-200 p-6 cursor-pointer"
             >
               <div className={`inline-flex p-3 rounded-xl mb-4 ${tile.color}`}>{tile.icon}</div>
@@ -45,7 +43,7 @@ export default function AdminDashboardPage() {
                 {tile.title}
               </h2>
               <p className="text-sm text-gray-500 leading-relaxed">{tile.description}</p>
-            </button>
+            </Link>
           ))}
         </div>
       </div>

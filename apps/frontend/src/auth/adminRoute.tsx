@@ -1,22 +1,31 @@
-import { useContext } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { Navigate, Outlet, useLocation } from 'react-router';
 
-export default function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { userData, userDataInitialized } = useContext(AuthContext);
+import { useAuth } from './useAuth';
+
+export default function AdminRoute() {
+  const { user, isLoading } = useAuth();
   const location = useLocation();
 
-  if (!userDataInitialized) {
+  if (isLoading) {
     return null;
   }
 
-  if (!userData) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!user) {
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location }}
+        replace
+      />
+    );
   }
 
-  if (userData.role !== 'admin') {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
+  return user.role === 'admin' ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to="/"
+      replace
+    />
+  );
 }

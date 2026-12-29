@@ -1,8 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 
 import { Generator } from '../../../../../tests/generator.ts';
+import { OperationNotValidError } from '../../../../common/errors/operationNotValidError.ts';
 import { ResourceNotFoundError } from '../../../../common/errors/resourceNotFoundError.ts';
-import { UnauthorizedAccessError } from '../../../../common/errors/unathorizedAccessError.ts';
 import { LoggerServiceFactory } from '../../../../common/logger/loggerServiceFactory.ts';
 import { createConfig, type Config } from '../../../../core/config.ts';
 import { DatabaseClient } from '../../../../infrastructure/database/databaseClient.ts';
@@ -34,6 +34,7 @@ describe('ChangePasswordAction', () => {
       loggerService,
       passwordService,
       userSessionRepository,
+      databaseClient,
     );
 
     await databaseClient.db.delete(userSessions);
@@ -57,10 +58,7 @@ describe('ChangePasswordAction', () => {
 
     const newPassword = 'NewPassword123!';
 
-    await changePasswordAction.execute(
-      { userId: user.id, currentPassword: rawPassword, newPassword },
-      context,
-    );
+    await changePasswordAction.execute({ userId: user.id, currentPassword: rawPassword, newPassword }, context);
 
     const updatedUser = await userRepository.findById(user.id);
     expect(updatedUser).toBeDefined();
@@ -95,7 +93,7 @@ describe('ChangePasswordAction', () => {
     expect((await userSessionRepository.findById(otherSession.id))?.status).toBe('revoked');
   });
 
-  it('throws UnauthorizedAccessError when current password is incorrect', async () => {
+  it('throws OperationNotValidError when current password is incorrect', async () => {
     const userData = Generator.userData({
       password: await passwordService.hashPassword(Generator.password()),
       isEmailVerified: true,
@@ -108,7 +106,7 @@ describe('ChangePasswordAction', () => {
         { userId: user.id, currentPassword: 'WrongPassword123!', newPassword: 'NewPassword123!' },
         context,
       ),
-    ).rejects.toThrow(UnauthorizedAccessError);
+    ).rejects.toThrow(OperationNotValidError);
   });
 
   it('throws ResourceNotFoundError when user does not exist', async () => {

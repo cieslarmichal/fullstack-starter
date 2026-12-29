@@ -1,3 +1,5 @@
+import { errorReasons } from '@packages/contracts';
+
 import { CryptoService } from '../../../../common/crypto/cryptoService.ts';
 import { InputNotValidError } from '../../../../common/errors/inputNotValidError.ts';
 import { OperationNotValidError } from '../../../../common/errors/operationNotValidError.ts';
@@ -50,21 +52,20 @@ export class ChangePasswordByTokenAction {
       requestId,
     });
 
+    this.passwordService.validatePassword(newPassword);
+
     const tokenHash = CryptoService.hashData(token);
+    // Hashing is slow on purpose, so it must not hold a transaction open.
+    const hashedPassword = await this.passwordService.hashPassword(newPassword);
 
     await this.databaseClient.transaction(async (tx) => {
       const oneTimeToken = await this.oneTimeTokenRepository.findValidByHash(tokenHash, 'reset-password', tx);
 
       if (!oneTimeToken) {
         throw new InputNotValidError({
-          reason: 'Reset password token is invalid or has been used',
+          reason: errorReasons.resetTokenInvalid,
         });
       }
-
-      this.loggerService.debug({
-        message: 'Starting password change with token',
-        userId: oneTimeToken.userId,
-      });
 
       const user = await this.userRepository.findById(oneTimeToken.userId, tx);
 
@@ -81,10 +82,6 @@ export class ChangePasswordByTokenAction {
           userId: user.id,
         });
       }
-
-      this.passwordService.validatePassword(newPassword);
-
-      const hashedPassword = await this.passwordService.hashPassword(newPassword);
 
       await this.userRepository.update(user.id, { password: hashedPassword }, tx);
 
